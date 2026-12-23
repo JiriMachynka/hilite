@@ -14,7 +14,7 @@
 
   <text x="332" y="108" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="36" font-weight="700" letter-spacing="-0.5" fill="#cfd6e0">Syntax highlighting</text>
   <text x="328" y="196" font-family="'Bricolage Grotesque', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="104" font-weight="800" letter-spacing="-3" fill="#f5683d">Hilite</text>
-  <text x="332" y="244" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="28" fill="#9aa6b8">VS Code grammars and themes, in a 4.7 KB tokenizer. No WebAssembly.</text>
+  <text x="332" y="244" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="28" fill="#9aa6b8">VS Code grammars and themes, in a 5.6 KB tokenizer. No WebAssembly.</text>
 
   <rect x="24" y="290" width="1232" height="8" fill="#f5683d"/>
 </svg>
