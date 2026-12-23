@@ -5,36 +5,10 @@ import aliases from '../../../../dist/aliases.js'
 import deps from '../../../../dist/deps.js'
 import langs from '../../../../dist/langs/index.js'
 import themes from '../../../../dist/themes/index.js'
-
-interface Fetch {
-  kind: 'language' | 'theme'
-  name: string
-}
-
-// Every chunk the page fetched, in order, so the landing page can list them as they arrive.
-const fetches: Fetch[] = []
-const listeners = new Set<(fetch: Fetch) => void>()
-const report = (fetch: Fetch) => {
-  fetches.push(fetch)
-  for (const listener of listeners) listener(fetch)
-}
-/** Calls `listener` for every chunk fetched so far and every one after. */
-export const onFetch = (listener: (fetch: Fetch) => void) => {
-  fetches.forEach(listener)
-  listeners.add(listener)
-}
+import { lineRows } from '../lib/rows.ts'
 
 // Every language and theme is its own chunk, so the browser only fetches the ones in use.
-const tracked = Object.fromEntries(
-  Object.entries(langs).map(([name, load]) => [
-    name,
-    () => {
-      report({ kind: 'language', name })
-      return load()
-    },
-  ]),
-)
-const loader = createLoader({ langs: tracked, deps, aliases })
+const loader = createLoader({ langs, deps, aliases })
 const loaded = new Map<string, Promise<Theme>>()
 
 const themeFor = (name: string) => {
@@ -42,7 +16,6 @@ const themeFor = (name: string) => {
   if (!value) {
     const load = themes[name]
     if (!load) throw new Error(`unknown theme "${name}"`)
-    report({ kind: 'theme', name })
     loaded.set(name, (value = load().then((module) => createTheme(module.default))))
   }
   return value
@@ -59,6 +32,18 @@ export const highlightCode = async (
   const [grammar, colors] = await Promise.all([loader.grammar(lang), themeFor(theme)])
   return renderHtml(code, tokenize(grammar, code), { theme: colors, tabindex: focusable ? '0' : false, transformers })
     .html
+}
+
+export const preload = (lang: string, theme: string) => Promise.all([loader.grammar(lang), themeFor(theme)])
+
+/** The highlighted markup plus, for every line, its tokens with the color and scope stack behind them. */
+export const inspect = async (code: string, lang: string, theme: string) => {
+  const [grammar, colors] = await preload(lang, theme)
+  const tokens = tokenize(grammar, code)
+  return {
+    html: renderHtml(code, tokens, { theme: colors, tabindex: false }).html,
+    lines: lineRows(code, tokens, colors),
+  }
 }
 
 /** One render with both themes as CSS variables, the dual-themes output. */

@@ -1,10 +1,8 @@
-import { scopeName } from '@hilite/core'
 import { renderAnsi, renderHtml } from '@hilite/render'
 import type { HtmlOptions, Theme } from '@hilite/render'
-import { colorOf } from '../../../../packages/render/src/style.ts'
-import { resolve } from '../../../../packages/render/src/theme.ts'
-import { codeTheme, highlight, tokensOf } from './highlight.ts'
+import { codeTheme, highlight, themeColor, tokensOf } from './highlight.ts'
 import { esc } from './html.ts'
+import { lineRows } from './rows.ts'
 
 // What each output of the highlighter looks like, rendered at build time so the docs show results, not promises.
 
@@ -61,19 +59,8 @@ export const terminal = async (lang: string, code: string, command: string, them
 }
 
 /** One row per token: its text, the color the theme gives it, and its scope stack. */
-export const tokenRows = async (lang: string, code: string, theme: Theme = codeTheme) => {
-  const tokens = await tokensOf(lang, code)
-  return code.split('\n').flatMap((line, index) =>
-    (tokens[index] ?? []).map((token) => ({
-      line: index,
-      start: token.start,
-      end: token.end,
-      text: line.slice(token.start, token.end),
-      color: colorOf(theme, resolve(theme, token.scopeIds).fg) || theme.data.fg,
-      scopes: token.scopeIds.map(scopeName),
-    })),
-  )
-}
+export const tokenRows = async (lang: string, code: string, theme: Theme = codeTheme) =>
+  lineRows(code, await tokensOf(lang, code), theme).flatMap((rows, line) => rows.map((row) => ({ line, ...row })))
 
 /** `codeToTokens` output as a table. Whitespace tokens are left out to keep it readable. */
 export const tokenTable = async (lang: string, code: string, limit = Infinity) => {
@@ -92,10 +79,8 @@ export const tokenTable = async (lang: string, code: string, limit = Infinity) =
 
 /** Every token as its own span carrying its scope stack, for the explorer on the Concepts page. */
 export const scopeExplorer = async (lang: string, code: string, theme: Theme = codeTheme) => {
-  const rows = await tokenRows(lang, code, theme)
-  const lines = code.split('\n').map((_, index) =>
+  const lines = lineRows(code, await tokensOf(lang, code), theme).map((rows) =>
     rows
-      .filter((row) => row.line === index)
       .map((row) =>
         row.text.trim()
           ? `<span class="tok" style="color:${esc(row.color)}" data-color="${esc(row.color)}" data-scopes="${esc(row.scopes.join(' '))}">${esc(row.text)}</span>`
@@ -103,8 +88,7 @@ export const scopeExplorer = async (lang: string, code: string, theme: Theme = c
       )
       .join(''),
   )
-  const bg = theme.data.replace?.[theme.data.bg.toLowerCase()] ?? theme.data.bg
-  return `<pre class="shiki" style="background-color:${esc(bg)};color:${esc(theme.data.fg)}" tabindex="0"><code>${lines
+  return `<pre class="shiki" style="background-color:${esc(themeColor(theme.data, theme.data.bg))};color:${esc(theme.data.fg)}" tabindex="0"><code>${lines
     .map((line) => `<span class="line">${line}</span>`)
     .join('\n')}</code></pre>`
 }

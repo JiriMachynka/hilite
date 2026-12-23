@@ -37,8 +37,9 @@ const engineCols = [
   ['hljs', 'highlight.js'],
   ['prism', 'Prism'],
 ] as const
+type Engine = (typeof engineCols)[number][0]
 
-const speedBars = (title: string, pick: (key: (typeof engineCols)[number][0]) => number) => {
+const speedBars = (title: string, pick: (key: Engine) => number) => {
   const rows = engineCols.slice(0, 4).map(([key, name]) => ({ key, name, value: pick(key) }))
   const max = Math.max(...rows.map((r) => r.value))
   return (
@@ -53,107 +54,146 @@ export const nodeFigure = speedFigure(node)
 export const bunFigure = speedFigure(bun)
 
 type Cell = string | { text: string; rank: number }
-const rankRow = (label: string, cells: { text: string; rank: number }[]): [string, Cell[]] => [label, cells]
-const best = (cells: Cell[]) => Math.min(...cells.map((c) => (typeof c === 'string' ? Infinity : c.rank)))
+type Row = [string, Cell[]]
+const ranked = (text: (key: Engine) => string, rank: (key: Engine) => number): Cell[] =>
+  engineCols.map(([key]) => ({ text: text(key), rank: rank(key) }))
 
-const compareRows: [string, Cell[]][] = [
+const bundles = {
+  hilite: sizes.fiveLanguages.brotli,
+  jsraw: compare.sizes.shikiJsRaw,
+  js: compare.sizes.shikiJs,
+  onig: compare.sizes.shikiOnig,
+  starry: compare.sizes.starry + compare.sizes.starryWasm,
+  hljs: compare.sizes.hljs,
+  prism: compare.sizes.prism,
+}
+const languages = `${build.languages.length}`
+const themes = `${build.themes.length}`
+
+const compareGroups: [string, Row[]][] = [
   [
-    'Grammars',
-    ['TextMate', 'TextMate', 'TextMate', 'TextMate', 'TextMate', 'Hand-written regexes', 'Hand-written regexes'],
-  ],
-  [
-    'Regex engine',
+    'What runs',
     [
-      'JavaScript, converted at build time',
-      'JavaScript, converted at build time',
-      'JavaScript, converted at run time',
-      'Oniguruma in WebAssembly',
-      'Oniguruma in WebAssembly',
-      'JavaScript',
-      'JavaScript',
-    ],
-  ],
-  ['Needs WebAssembly', ['No', 'No', 'No', 'Yes', 'Yes', 'No', 'No']],
-  rankRow('Bundle, 5 languages', [
-    { text: kbText(sizes.fiveLanguages.brotli), rank: sizes.fiveLanguages.brotli },
-    { text: kbText(compare.sizes.shikiJsRaw), rank: compare.sizes.shikiJsRaw },
-    { text: kbText(compare.sizes.shikiJs), rank: compare.sizes.shikiJs },
-    { text: kbText(compare.sizes.shikiOnig), rank: compare.sizes.shikiOnig },
-    {
-      text: kbText(compare.sizes.starry + compare.sizes.starryWasm),
-      rank: compare.sizes.starry + compare.sizes.starryWasm,
-    },
-    { text: kbText(compare.sizes.hljs), rank: compare.sizes.hljs },
-    { text: kbText(compare.sizes.prism), rank: compare.sizes.prism },
-  ]),
-  rankRow(
-    '2,000 lines, first run',
-    engineCols.map(([key]) => ({ text: ms(node[key].cold), rank: node[key].cold })),
-  ),
-  rankRow(
-    '2,000 lines, warm',
-    engineCols.map(([key]) => ({ text: ms(node[key].warm), rank: node[key].warm })),
-  ),
-  [
-    'Languages',
-    [
-      `${build.languages.length}`,
-      `${build.languages.length}`,
-      `${build.languages.length}`,
-      `${build.languages.length}`,
-      `${int(compare.inventory.starryGrammars)} grammars`,
-      `${compare.inventory.hljsLanguages}`,
-      `${compare.inventory.prismLanguages}`,
+      ['Grammars', ['TextMate', 'TextMate', 'TextMate', 'TextMate', 'TextMate', 'Regexes by hand', 'Regexes by hand']],
+      [
+        'Regex engine',
+        ['JavaScript', 'JavaScript', 'JavaScript', 'Oniguruma', 'Oniguruma', 'JavaScript', 'JavaScript'],
+      ],
+      [
+        'Grammars converted',
+        ['At build time', 'At build time', 'At run time', 'Not needed', 'Not needed', 'Not needed', 'Not needed'],
+      ],
+      ['Needs WebAssembly', ['No', 'No', 'No', 'Yes', 'Yes', 'No', 'No']],
     ],
   ],
   [
-    'Themes',
+    'Size and speed',
     [
-      `${build.themes.length}`,
-      `${build.themes.length}`,
-      `${build.themes.length}`,
-      `${build.themes.length}`,
-      `${compare.inventory.starryThemes} CSS`,
-      `${compare.inventory.hljsThemes} CSS`,
-      `${compare.inventory.prismThemes} CSS`,
+      [
+        'Bundle, 5 languages',
+        ranked(
+          (key) => kbText(bundles[key]),
+          (key) => bundles[key],
+        ),
+      ],
+      [
+        'First run',
+        ranked(
+          (key) => ms(node[key].cold),
+          (key) => node[key].cold,
+        ),
+      ],
+      [
+        'Warm run',
+        ranked(
+          (key) => ms(node[key].warm),
+          (key) => node[key].warm,
+        ),
+      ],
     ],
   ],
-  ['Uses VS Code themes', ['Yes', 'Yes', 'Yes', 'Yes', 'No', 'No', 'No']],
-  ['Diff, highlight and focus lines', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'Plugins']],
-  ['Terminal (ANSI) output', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'No']],
   [
-    'HTML identical to Shiki',
-    [`${int(html.ok)} of ${int(html.all)}`, 'Reference', 'Reference', 'Reference', 'No', 'No', 'No'],
+    'What you get',
+    [
+      [
+        'Languages',
+        [
+          languages,
+          languages,
+          languages,
+          languages,
+          int(compare.inventory.starryGrammars),
+          `${compare.inventory.hljsLanguages}`,
+          `${compare.inventory.prismLanguages}`,
+        ],
+      ],
+      [
+        'Themes',
+        [
+          themes,
+          themes,
+          themes,
+          themes,
+          `${compare.inventory.starryThemes} CSS`,
+          `${compare.inventory.hljsThemes} CSS`,
+          `${compare.inventory.prismThemes} CSS`,
+        ],
+      ],
+      ['VS Code themes', ['Yes', 'Yes', 'Yes', 'Yes', 'No', 'No', 'No']],
+      ['Diff and focus lines', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'Plugins']],
+      ['Terminal output', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'No']],
+      [
+        'Same HTML as Shiki',
+        [`${int(html.ok)} of ${int(html.all)}`, 'Reference', 'Reference', 'Reference', 'No', 'No', 'No'],
+      ],
+    ],
   ],
 ]
 
-const compareTable = (rows: [string, Cell[]][]) =>
-  `<div class="table-scroll"><table class="compare"><thead><tr><th></th>${engineCols
-    .map(([key, name]) => `<th${key === 'hilite' ? ' class="us"' : ''}>${esc(name)}</th>`)
-    .join('')}</tr></thead><tbody>${rows
-    .map(([label, cells]) => {
-      const top = best(cells)
-      return `<tr><th scope="row">${esc(label)}</th>${cells
-        .map((cell, i) => {
-          const text = typeof cell === 'string' ? cell : cell.text.replace(' ', '\u00a0')
-          const win = typeof cell !== 'string' && cell.rank === top
-          return `<td class="${engineCols[i]?.[0] === 'hilite' ? 'us ' : ''}${win ? 'best' : ''}">${esc(text)}</td>`
-        })
-        .join('')}</tr>`
-    })
-    .join('')}</tbody></table></div>`
-export const comparisonTable = compareTable(compareRows)
-// The landing keeps the rows a first-time reader decides on.
-const summaryRows = [
-  'Needs WebAssembly',
-  'Bundle, 5 languages',
-  '2,000 lines, first run',
-  '2,000 lines, warm',
-  'Uses VS Code themes',
-]
-export const comparisonSummary = compareTable(compareRows.filter(([label]) => summaryRows.includes(label)))
+const picked = 'onig'
+const colClass = (key: Engine) => (key === 'hilite' ? 'us' : key === picked ? 'picked' : '')
+const compareCell = (cell: Cell, i: number, best: string | undefined) => {
+  const [key] = engineCols[i]!
+  const text = typeof cell === 'string' ? cell : cell.text
+  const names = [colClass(key), text === best && 'best', text === 'No' && 'none']
+  const rank = typeof cell === 'string' ? '' : ` data-rank="${cell.rank}"`
+  return `<td data-lib="${key}" class="${names.filter(Boolean).join(' ')}"${rank}><span>${esc(text)}</span></td>`
+}
+const compareRow = ([label, cells]: Row) => {
+  const measured = cells.filter((cell) => typeof cell !== 'string')
+  const best = measured.toSorted((a, b) => a.rank - b.rank)[0]?.text
+  return `<tr><th scope="row">${esc(label)}</th>${cells.map((cell, i) => compareCell(cell, i, best)).join('')}</tr>`
+}
+const versusButtons = engineCols
+  .slice(1)
+  .map(
+    ([key, name]) =>
+      `<button type="button" class="chip" data-with="${key}" aria-pressed="${key === picked}">${esc(name)}</button>`,
+  )
+  .join('')
+const versusPicker = `<div class="versus" role="group" aria-labelledby="versus-label"><p id="versus-label">Compare with</p>${versusButtons}</div>`
+const compareHead = engineCols
+  .map(([key, name]) => `<th scope="col" data-lib="${key}" class="${colClass(key)}">${esc(name)}</th>`)
+  .join('')
+const compareBody = compareGroups
+  .map(
+    ([title, rows]) =>
+      `<tbody><tr class="group"><th scope="rowgroup">${title}</th><td class="us"></td><td colspan="${engineCols.length - 1}"></td></tr>${rows.map(compareRow).join('')}</tbody>`,
+  )
+  .join('')
+export const comparisonTable = `${versusPicker}<div class="compare-scroll"><table class="compare"><thead><tr><td></td>${compareHead}</tr></thead>${compareBody}</table></div>`
+export const speedRows = engineCols
+  .map(([key, name]) => ({
+    name,
+    note: key === 'hljs' || key === 'prism' ? 'hand-written regexes' : '',
+    mine: key === 'hilite',
+    warm: node[key].warm,
+    cold: node[key].cold,
+  }))
+  .sort((a, b) => a.warm - b.warm)
+export const timesFaster = Math.floor(Math.min(node.jsraw.warm, node.js.warm, node.onig.warm) / node.hilite.warm)
 const v = compare.inventory.versions
-export const comparisonNotes = `Orange marks the best value in a row. Speed is a 2,000 line JavaScript file on Node ${node.version}, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh processes. The first run includes importing the library, the grammar and the theme. Sizes are minified and brotli-compressed with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme, starry-night includes its WebAssembly, and the CSS themes of starry-night, highlight.js and Prism are left out. Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}.`
+export const comparisonNotes = `An orange underline marks the best value in a row. Speed is a 2,000 line JavaScript file on Node ${node.version}, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh processes. The warm run repeats the same input. The first run includes importing the library, the grammar and the theme. Sizes are minified and brotli-compressed with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme, starry-night includes its WebAssembly, and the CSS themes of starry-night, highlight.js and Prism are left out. Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}.`
 
 const accuracyRows: [string, string, string][] = [
   [
@@ -197,13 +237,27 @@ export const compatTable = table(
   accuracyRows.map(([a, b, c]) => [esc(a), `<span class="num">${esc(b)}</span>`, esc(c)]),
 )
 
-export const langList = build.languages
-  .slice()
-  .sort((a, b) => langName(a.name).localeCompare(langName(b.name)))
+export const byName = build.languages.toSorted((a, b) => a.displayName.localeCompare(b.displayName))
+export const smallUnder = 5 * 1024
+export const heavyFrom = 20 * 1024
+const letterOf = (label: string) => (/^\d/.test(label) ? '0-9' : label[0]!.toUpperCase())
+const langItem = (l: (typeof byName)[number]) =>
+  `<li data-find="${esc([l.displayName, l.name, ...l.aliases].join(' ').toLowerCase())}"><a href="playground.html?lang=${l.name}">${langIcon(l.name)}<span>${esc(l.displayName)}</span></a><span class="kb${l.brotli >= heavyFrom ? ' heavy' : ''}">${kb(l.brotli)}</span></li>`
+export const langGroups = [...new Set(byName.map((l) => letterOf(l.displayName)))]
   .map(
-    (l) =>
-      `<li><span class="lang">${langIcon(l.name)}<span>${esc(langName(l.name))}</span></span><span class="kb">${kb(l.brotli)}</span></li>`,
+    (letter) =>
+      `<section><h3>${letter}</h3><ul>${byName
+        .filter((l) => letterOf(l.displayName) === letter)
+        .map(langItem)
+        .join('')}</ul></section>`,
   )
+  .join('')
+export const smallLanguages = build.languages.filter((l) => l.brotli < smallUnder).length
+
+const typescript = byName.find((l) => l.name === 'typescript')!
+const heaviest = byName.toSorted((a, b) => b.brotli - a.brotli).slice(0, 6)
+export const heavyFigure = [...heaviest, typescript]
+  .map((l) => barRow(l.displayName, '', l.brotli, heaviest[0]!.brotli, kbText(l.brotli)))
   .join('')
 
 const swatches = new Map(await Promise.all(build.themes.map(async (t) => [t.name, await swatch(t.name)] as const)))
@@ -217,13 +271,19 @@ export const themeItems = build.themes
   )
   .join('')
 
-const option = (kind: string, id: string, name: string, lead: string, search: string, selected: boolean) =>
-  `<li role="option" id="${kind}-${esc(id)}" data-value="${esc(id)}" data-search="${esc(search.toLowerCase())}" aria-selected="${selected}">${lead}<span class="option-name">${esc(name)}</span></li>`
+const option = (
+  kind: string,
+  id: string,
+  name: string,
+  lead: string,
+  search: string,
+  bytes: number,
+  selected: boolean,
+) =>
+  `<li role="option" id="${kind}-${esc(id)}" data-value="${esc(id)}" data-bytes="${bytes}" data-search="${esc(search.toLowerCase())}" aria-selected="${selected}">${lead}<span class="option-name">${esc(name)}</span></li>`
 
 const langOptions = (selected: string) =>
-  build.languages
-    .slice()
-    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+  byName
     .map((l) =>
       option(
         'lang',
@@ -231,6 +291,7 @@ const langOptions = (selected: string) =>
         l.displayName,
         langIcon(l.name),
         `${l.displayName} ${l.name} ${l.aliases.join(' ')}`,
+        l.brotli,
         l.name === selected,
       ),
     )
@@ -247,6 +308,7 @@ const themeOptions = (selected: string) =>
         t.displayName,
         swatches.get(t.name) ?? '',
         `${t.displayName} ${t.name} ${t.type}`,
+        t.brotli,
         t.name === selected,
       ),
     )
@@ -258,11 +320,11 @@ export const dropdownHtml = (kind: 'lang' | 'theme', label: string, placeholder:
   const name = kind === 'lang' ? langName(selected) : themeLabel(selected)
   const options = kind === 'lang' ? langOptions : themeOptions
   return `<div class="dropdown" data-dropdown="${kind}">
-  <span class="dropdown-label" id="${kind}-label">${label}</span>
-  <button type="button" class="dropdown-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${kind}-label ${kind}-current"><span class="dropdown-current" id="${kind}-current">${lead}<span class="option-name">${esc(name)}</span></span><svg class="chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button type="button" class="dropdown-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${kind}-label ${kind}-current"><span class="dropdown-label" id="${kind}-label">${label}</span><span class="dropdown-current" id="${kind}-current">${lead}<span class="option-name">${esc(name)}</span></span><svg class="chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="dropdown-panel" hidden>
     <input type="search" class="dropdown-search" role="combobox" aria-expanded="true" aria-controls="${kind}-list" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
     <ul id="${kind}-list" role="listbox" aria-label="${label}">${options(selected)}</ul>
+    <p class="dropdown-empty" role="status"></p>
   </div>
 </div>`
 }

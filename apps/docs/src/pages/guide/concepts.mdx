@@ -16,6 +16,10 @@ export const render = async (code: string) => {
 
 Four pieces turn text into colored markup: a grammar, scopes, a theme and tokens. Hilite uses the same four as VS Code and Shiki, so what you know from either carries over.
 
+Point at any token below to see its scope stack and the color GitHub Dark gives it. You can also click the block and move with the arrow keys.
+
+<Scopes lang="typescript" code={exploreSource} title="render.ts" />
+
 ## Grammar
 
 A grammar describes a language as regular expressions. Each match gives a piece of text a name, called a scope. Hilite reads the TextMate grammars VS Code ships and converts their regular expressions to JavaScript when the package is built. [How it works](../how-it-works.html) covers that step.
@@ -35,12 +39,6 @@ A theme maps scope selectors to colors and font styles. The selector `string` ma
 ## Token
 
 A token is a run of text with one scope stack. `tokenize` returns the tokens of each line. The renderer asks the theme for each token's style, then joins neighbors that look the same into one `span`.
-
-## Explore the tokens
-
-Point at any token to see its scope stack and the color GitHub Dark gives it. Or click the block and move with the arrow keys.
-
-<Scopes lang="typescript" code={exploreSource} title="render.ts" />
 
 ## From text to output
 

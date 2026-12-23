@@ -2,14 +2,29 @@
 layout: ../layouts/Doc.astro
 ---
 
-import Raw from '../components/Raw.astro'
+import Compare from '../components/Compare.astro'
 import { compare, node, sizes } from '../lib/data.ts'
-import { comparisonNotes, comparisonTable, kbText } from '../lib/figures.ts'
+import { comparisonNotes, kbText } from '../lib/figures.ts'
 import { ms } from '../lib/html.ts'
 
 Hilite next to the libraries you would otherwise pick. Every number was measured on one machine with the scripts in `apps/bench`.
 
-<Raw html={comparisonTable} />
+## Which one to use
+
+<dl class="pick">
+  <dt>Hilite</dt>
+  <dd>You want the grammars VS Code uses, without WebAssembly and with small bundles.</dd>
+  <dt>Shiki</dt>
+  <dd>You need its hast tree, decorations or framework integrations.</dd>
+  <dt>Prism or highlight.js</dt>
+  <dd>You want the smallest bundle and the shortest first run, and can live with simpler grammars.</dd>
+  <dt>starry-night</dt>
+  <dd>You want GitHub's own grammars and CSS themes, and the WebAssembly is acceptable.</dd>
+</dl>
+
+## Side by side
+
+<Compare />
 
 <p class="note">{comparisonNotes}</p>
 
@@ -25,13 +40,6 @@ Hilite next to the libraries you would otherwise pick. Every number was measured
 - Prism and highlight.js are smaller, and their first run is shorter: {ms(node.prism.cold)} and {ms(node.hljs.cold)}. Once warm, Hilite is about as fast as they are, ahead on some languages and behind on others. They use hand-written regexes instead of the grammars VS Code uses, so they are less precise on languages with deep nesting. If you can live with that, they are a fine choice.
 - starry-night has more grammars, and it outputs a hast tree you can transform.
 - Shiki has a larger ecosystem: hast output, decorations, twoslash, and integrations for most frameworks. Hilite has none of these.
-
-## Which one to use
-
-- You want the grammars VS Code uses, without WebAssembly and with small bundles: Hilite.
-- You need Shiki's hast tree, decorations or integrations: Shiki.
-- You want the smallest bundle and the shortest first run, and can live with simpler grammars: Prism or highlight.js.
-- You want GitHub's own grammars and CSS themes, and the WebAssembly is acceptable: starry-night.
 
 ## Reproduce
 

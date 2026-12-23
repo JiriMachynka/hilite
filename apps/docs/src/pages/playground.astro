@@ -5,26 +5,34 @@ import { dropdownHtml } from '../lib/figures.ts'
 ---
 
 <Doc>
+  <p slot="head">
+    This runs the same tokenizer and renderer in your browser. Each language and theme is fetched when you pick it.
+  </p>
   <div class="wrap">
-    <p class="lede">
-      This runs the same tokenizer and renderer in your browser. Each language and theme is fetched when you pick it.
-    </p>
     <div class="play">
-      <div class="controls">
+      <div class="play-bar">
         <Fragment set:html={dropdownHtml('lang', 'Language', `Search ${build.languages.length} languages`, 'typescript')} />
         <Fragment set:html={dropdownHtml('theme', 'Theme', `Search ${build.themes.length} themes`, 'github-dark')} />
-        <span class="stat" id="play-stat" role="status"></span>
+        <p class="play-stat" id="play-stat" role="status"></p>
       </div>
-      <div class="play-grid">
-        <div class="play-pane">
-          <label for="play-input" class="pane-title">Input</label>
-          <textarea id="play-input" spellcheck="false" aria-label="Code to highlight"></textarea>
-        </div>
-        <div class="play-pane">
-          <h2 class="pane-title" id="play-heading">Output</h2>
-          <div class="out" id="play-out" aria-live="polite"></div>
+      <div class="play-ed" id="play-ed">
+        <div class="play-nums" id="play-nums" aria-hidden="true"></div>
+        <div class="play-code">
+          <div class="play-row" aria-hidden="true"></div>
+          <div id="play-out" aria-hidden="true"></div>
+          <textarea
+            id="play-input"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            wrap="off"
+            aria-label="Code to highlight"></textarea>
         </div>
       </div>
+      <section class="play-at" aria-labelledby="play-at-title">
+        <h2 id="play-at-title">At the cursor</h2>
+        <div id="play-at"></div>
+      </section>
     </div>
     <noscript><p>The playground needs JavaScript.</p></noscript>
   </div>

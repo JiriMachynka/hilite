@@ -72,7 +72,7 @@ const mutationReports = import.meta.glob<{ killed: number; total: number }>('../
 export const mutation = Object.values(mutationReports)[0] ?? null
 
 export const langInfo = new Map(build.languages.map((l) => [l.name, l]))
-const themeInfo = new Map(build.themes.map((t) => [t.name, t]))
+export const themeInfo = new Map(build.themes.map((t) => [t.name, t]))
 /** `TypeScript` rather than `typescript`. */
 export const langName = (id: string) => langInfo.get(id)?.displayName ?? id
 /** `GitHub Dark` rather than `github-dark`. */

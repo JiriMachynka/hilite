@@ -4,9 +4,11 @@ import type { Theme, Transformer } from '@hilite/render'
 import deps from '../../../../dist/deps.js'
 import langs from '../../../../dist/langs/index.js'
 import themes from '../../../../dist/themes/index.js'
+import { chunksOf } from './chunks.ts'
 import { langInfo } from './data.ts'
 import { esc } from './html.ts'
 import { iconFor } from './icons.ts'
+import { lineRows } from './rows.ts'
 
 // The site highlights itself with the engine it documents.
 const loader = createLoader({ langs, deps })
@@ -16,6 +18,8 @@ const themeData = async (name: string) => {
   if (!load) throw new Error(`unknown theme "${name}"`)
   return (await load()).default
 }
+export const themeColor = (data: Theme['data'], value: string) => data.replace?.[value.toLowerCase()] ?? value
+
 export const codeTheme = createTheme(await themeData('github-dark'))
 export const lightTheme = createTheme(await themeData('github-light'))
 
@@ -53,6 +57,16 @@ export const dualHighlight = async (lang: string, code: string) => {
 /** A theme's own background and foreground behind "Aa". */
 export const swatch = async (name: string) => {
   const data = await themeData(name)
-  const color = (value: string) => data.replace?.[value.toLowerCase()] ?? value
-  return `<span class="sw" style="background:${esc(color(data.bg))};color:${esc(color(data.fg))}">Aa</span>`
+  return `<span class="sw" style="background:${esc(themeColor(data, data.bg))};color:${esc(themeColor(data, data.fg))}">Aa</span>`
 }
+
+const stripeSample = "import { a } from 'b'\nexport const lap = (n: number) => `${n * 2}` // c"
+export const themeStripe = async (name: string) => {
+  const data = await themeData(name)
+  const rows = lineRows(stripeSample, await tokensOf('typescript', stripeSample), createTheme(data)).flat()
+  const colors = new Set(rows.filter((row) => row.text.trim()).map((row) => row.color))
+  return { bg: themeColor(data, data.bg), colors: [...colors].slice(0, 4) }
+}
+
+export const bytesWithEmbeds = (lang: string) =>
+  chunksOf(lang).reduce((sum, name) => sum + (langInfo.get(name)?.brotli ?? 0), 0)
