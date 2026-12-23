@@ -21,6 +21,7 @@ const section = missing ? '' : sectionOf(path)
 const to = (href: string) => (missing ? '/' : '../'.repeat(path.split('/').length - 1)) + href
 const canonical = new URL(path === 'index.html' ? '' : path, Astro.site).href
 const image = new URL('og.png', Astro.site).href
+const umamiId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID
 ---
 
 <!doctype html>
@@ -44,6 +45,7 @@ const image = new URL('og.png', Astro.site).href
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
     <link rel="preload" href={bricolage} as="font" type="font/woff2" crossorigin />
+    {umamiId && <script is:inline defer src="/u/script.js" data-website-id={umamiId} />}
   </head>
   <body class={inDocs ? 'docs' : ''} data-root={to('')}>
     <a class="skip" href="#main">Skip to the content</a>
