@@ -1,0 +1,10 @@
+---
+import { compiledContent, getHeadings } from '../../../../packages/hilite/CHANGELOG.md'
+import Doc from '../layouts/Doc.astro'
+
+const html = (await compiledContent()).replace(/<h1[^>]*>.*?<\/h1>/, '')
+---
+
+<Doc headings={getHeadings()}>
+  <Fragment set:html={html} />
+</Doc>

@@ -3,11 +3,20 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/hilite"><img alt="npm" src="https://img.shields.io/npm/v/hilite?color=f5683d&labelColor=0e1218"></a>
-  <a href="https://www.npmjs.com/package/hilite"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite?color=f5683d&labelColor=0e1218"></a>
+  <a href="https://www.npmjs.com/package/hilite-js"><img alt="npm" src="https://img.shields.io/npm/v/hilite-js?color=f5683d&labelColor=0e1218"></a>
+  <a href="https://www.npmjs.com/package/hilite-js"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite-js?color=f5683d&labelColor=0e1218"></a>
   <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-5.6%20KB%20brotli-f5683d?labelColor=0e1218">
   <img alt="types" src="https://img.shields.io/badge/types-included-f5683d?labelColor=0e1218">
-  <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite?color=f5683d&labelColor=0e1218"></a>
+  <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite-js?color=f5683d&labelColor=0e1218"></a>
+</p>
+
+<p align="center">
+  <a href="https://hilite.jirimachynka.com"><b>Docs</b></a> ·
+  <a href="https://hilite.jirimachynka.com/playground.html">Playground</a> ·
+  <a href="https://hilite.jirimachynka.com/api/hilite.html">API</a> ·
+  <a href="https://hilite.jirimachynka.com/benchmarks.html">Benchmarks</a> ·
+  <a href="https://hilite.jirimachynka.com/guide/migrate.html">Migrate from Shiki</a> ·
+  <a href="https://hilite.jirimachynka.com/changelog.html">Changelog</a>
 </p>
 
 Syntax highlighting with the TextMate grammars and themes VS Code uses, on the JavaScript regex engine. No WebAssembly, nothing to configure.
@@ -49,7 +58,7 @@ The result is a `<pre>` with inline colors. Put it on the page as it is.
 await codeToHtml(code, { lang: 'ts', themes: { light: 'github-light', dark: 'github-dark' } })
 ```
 
-Colors come out as CSS variables, the same ones Shiki writes.
+Colors come out as CSS variables, the same ones Shiki writes. [Dual themes](https://hilite.jirimachynka.com/guide/dual-themes.html) has the CSS that switches between them.
 
 ## Diff, highlight and focus
 
@@ -64,7 +73,7 @@ await codeToHtml(code, {
 // const a = 1 // [!code ++]
 ```
 
-`lineDiff`, `lineHighlight` and `lineFocus` do the same by line number.
+`lineDiff`, `lineHighlight` and `lineFocus` do the same by line number. The classes need a few lines of CSS, shown in [Transformers](https://hilite.jirimachynka.com/guide/transformers.html).
 
 ## Terminal output and tokens
 
@@ -94,6 +103,8 @@ const highlighter = createHighlighterCore({
 })
 ```
 
+[Bundling languages](https://hilite.jirimachynka.com/guide/bundles.html) has the sizes.
+
 ## API
 
 | Export                                                    | Returns                                          |
@@ -108,11 +119,11 @@ const highlighter = createHighlighterCore({
 | `notationDiff`, `notationHighlight`, `notationFocus`      | Transformers driven by `// [!code ...]` comments |
 | `lineDiff`, `lineHighlight`, `lineFocus`                  | Transformers driven by line numbers              |
 
-Render options: `theme`, `themes`, `defaultColor`, `cssVariablePrefix`, `colorsRendering`, `classMode`, `tabindex`, `transformers`.
+Render options: `theme`, `themes`, `defaultColor`, `cssVariablePrefix`, `colorsRendering`, `classMode`, `tabindex`, `transformers`. The [API reference](https://hilite.jirimachynka.com/api/hilite.html) describes each one.
 
 ## Requirements
 
-Node 20 or newer, or a current browser (Chrome 112, Safari 17, Firefox 116): some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24, and Chrome was tested; Safari and Firefox were not.
+Node 20 or newer, or Chrome 112, Safari 17 or Firefox 116: some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24. In Chromium 159, Firefox 159 and WebKit 27.2 (Safari's engine), all 260 languages gave the same tokens as Node.
 
 The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite-js/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
 

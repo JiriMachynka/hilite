@@ -11,8 +11,13 @@ const text = (node: ElementContent): string =>
 
 /** Heading ids from the same slug the old generator used, so existing `#hilite-compiler` links keep working. */
 export const rehypeSlugs = () => (tree: Hast) => {
+  const seen = new Map<string, number>()
   visit(tree, 'element', (node) => {
-    if (node.tagName === 'h2' || node.tagName === 'h3') node.properties.id = slug(node.children.map(text).join(''))
+    if (node.tagName !== 'h2' && node.tagName !== 'h3') return
+    const id = slug(node.children.map(text).join(''))
+    const count = (seen.get(id) ?? 0) + 1
+    seen.set(id, count)
+    node.properties.id = count === 1 ? id : `${id}-${count}`
   })
 }
 

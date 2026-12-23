@@ -22,7 +22,8 @@
     "directory": "packages/hilite"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,

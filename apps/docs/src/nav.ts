@@ -85,6 +85,10 @@ export const pages: Record<string, Page> = {
     title: 'How it works',
     description: 'What happens between a TextMate grammar and a token: resolve, convert, intern, encode, scan, walk.',
   },
+  'changelog.html': {
+    title: 'Changelog',
+    description: 'What changed in each version of hilite-js.',
+  },
   'playground.html': {
     title: 'Playground',
     layout: 'plain',
@@ -119,6 +123,7 @@ export const groups: { title: string; paths: string[] }[] = [
       'benchmarks.html',
       'guide/compat.html',
       'how-it-works.html',
+      'changelog.html',
     ],
   },
 ]

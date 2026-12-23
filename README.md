@@ -3,20 +3,67 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/hilite"><img alt="npm" src="https://img.shields.io/npm/v/hilite?color=f5683d&labelColor=0e1218"></a>
-  <a href="https://www.npmjs.com/package/hilite"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite?color=f5683d&labelColor=0e1218"></a>
+  <a href="https://www.npmjs.com/package/hilite-js"><img alt="npm" src="https://img.shields.io/npm/v/hilite-js?color=f5683d&labelColor=0e1218"></a>
+  <a href="https://www.npmjs.com/package/hilite-js"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite-js?color=f5683d&labelColor=0e1218"></a>
   <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-5.6%20KB%20brotli-f5683d?labelColor=0e1218">
   <img alt="no WebAssembly" src="https://img.shields.io/badge/WebAssembly-none-f5683d?labelColor=0e1218">
-  <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite?color=f5683d&labelColor=0e1218"></a>
+  <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite-js?color=f5683d&labelColor=0e1218"></a>
+</p>
+
+<p align="center">
+  <a href="https://hilite.jirimachynka.com"><b>Docs</b></a> ·
+  <a href="https://hilite.jirimachynka.com/playground.html">Playground</a> ·
+  <a href="https://hilite.jirimachynka.com/api/hilite.html">API</a> ·
+  <a href="https://hilite.jirimachynka.com/benchmarks.html">Benchmarks</a> ·
+  <a href="https://hilite.jirimachynka.com/guide/migrate.html">Migrate from Shiki</a> ·
+  <a href="https://hilite.jirimachynka.com/changelog.html">Changelog</a>
 </p>
 
 Syntax highlighting with the grammars VS Code uses, with no WebAssembly.
 
 Hilite runs TextMate grammars on the JavaScript regex engine. Languages are compiled ahead of time. The browser loads a 5.6 KB tokenizer and only the languages on the page.
 
+## Install
+
+```sh
+npm install hilite-js   # or: bun add, pnpm add, yarn add
+```
+
+```ts
+import { codeToHtml } from 'hilite-js'
+
+const html = await codeToHtml('const answer: number = 42', { lang: 'ts', theme: 'github-dark' })
+```
+
+260 [languages](https://hilite.jirimachynka.com/languages.html) and 65 [themes](https://hilite.jirimachynka.com/themes.html) are included. Each is its own file and loads the first time you use it, and the names are typed.
+
+For light and dark mode, pass two themes. Colors come out as CSS variables:
+
+```ts
+await codeToHtml(code, { lang: 'ts', themes: { light: 'github-light', dark: 'github-dark' } })
+```
+
+Comments can mark lines, as in Shiki's notation transformers:
+
+```ts
+import { codeToHtml, notationDiff } from 'hilite-js'
+
+await codeToHtml(code, { lang: 'ts', theme: 'github-dark', transformers: [notationDiff()] })
+// let a = 1 // [!code ++]   marks the line as added and removes the comment
+```
+
+## Docs
+
+- [Installation](https://hilite.jirimachynka.com/guide/install.html) and [usage](https://hilite.jirimachynka.com/guide/usage.html), including terminal output and raw tokens
+- [Dual themes](https://hilite.jirimachynka.com/guide/dual-themes.html) and [transformers](https://hilite.jirimachynka.com/guide/transformers.html), with the CSS they need
+- [Bundling languages](https://hilite.jirimachynka.com/guide/bundles.html), to ship only the ones you name
+- [Performance and untrusted input](https://hilite.jirimachynka.com/guide/performance.html)
+- [Migrate from Shiki](https://hilite.jirimachynka.com/guide/migrate.html), with what Hilite does not have
+- [API reference](https://hilite.jirimachynka.com/api/hilite.html)
+
 ## Numbers
 
-Everything below comes from scripts in `apps/bench`, run on one machine.
+Everything below comes from scripts in `apps/bench`, run on one machine. The [benchmarks page](https://hilite.jirimachynka.com/benchmarks.html) has the charts.
 
 |                    | Grammars             | WebAssembly | 5 languages | Node, first run | Node, warm | Bun, first run | Bun, warm |
 | ------------------ | -------------------- | ----------- | ----------: | --------------: | ---------: | -------------: | --------: |
@@ -49,78 +96,13 @@ The reference is Shiki with Oniguruma, fed the same grammars.
 | Themes                      |         780 of 780 | 65 bundled themes, alone and paired, six languages                   |
 | Mutation check              |           34 of 34 | deliberate bugs in the tokenizer and renderer, each caught by a test |
 
-Every language in the token corpus matched 100%.
+[Compatibility](https://hilite.jirimachynka.com/guide/compat.html) lists the known differences.
 
-## Use
+## Requirements
 
-```sh
-bun add hilite-js   # or: npm install hilite-js, pnpm add hilite-js
-```
+Node 20 or newer, or Chrome 112, Safari 17 or Firefox 116: some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24. In Chromium 159, Firefox 159 and WebKit 27.2 (Safari's engine), all 260 languages gave the same tokens as Node.
 
-```ts
-import { codeToHtml } from 'hilite-js'
-
-const html = await codeToHtml('const answer: number = 42', { lang: 'ts', theme: 'github-dark' })
-```
-
-Nothing to build or configure: 260 languages and 65 themes are included and load the first time they are used, each as its own file. Names are typed. Pass `themes: { light: 'github-light', dark: 'github-dark' }` for CSS-variable dual themes. Output is byte-identical to Shiki's `codeToHtml`.
-
-Comment markers work as in Shiki's notation transformers:
-
-```ts
-import { codeToHtml, notationDiff, notationFocus, notationHighlight } from 'hilite-js'
-
-await codeToHtml(code, {
-  lang: 'ts',
-  theme: 'github-dark',
-  transformers: [notationDiff(), notationHighlight(), notationFocus()],
-})
-// let a = 1 // [!code ++]   marks the line as added and removes the comment
-```
-
-To pick your own languages, use `hilite-js/core`; see `packages/hilite/README.md`. The pieces under it (`@hilite/core`, `@hilite/render`, `@hilite/highlight`, `@hilite/compiler`) are workspace packages, not published to npm. They are documented below for working on Hilite itself.
-
-## Internal packages
-
-### `@hilite/highlight`
-
-|                                                           |                                                                                                                           |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `createHighlighter({ langs, deps, aliases, themes })`     | Returns the methods below. `langs` and `themes` map a name to an `import()`; `deps` and `aliases` are the generated maps. |
-| `codeToHtml(code, { lang, theme or themes, ...options })` | HTML string. Options are those of `renderHtml`, including `transformers`.                                                 |
-| `codeToRendered(code, options)`                           | `{ html, css? }`, for `classMode`.                                                                                        |
-| `codeToAnsi(code, { lang, theme })`                       | Truecolor terminal output.                                                                                                |
-| `codeToTokens(code, lang)`                                | Raw tokens per line.                                                                                                      |
-
-### `@hilite/core`
-
-Tokenizer only. It never imports a theme.
-
-|                                                        |                                                                                                      |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `createLoader({ langs, deps, aliases })`               | Returns a loader. `langs` maps a name to an `import()`, `deps` is the generated dependency map.      |
-| `loader.grammar(name)`                                 | Loads the language and what it includes, then resolves to a grammar. Rejects for unknown names.      |
-| `tokenize(grammar, code)`                              | Tokens for every line: `{ start, end, scopeIds }`. `scopeIds` are shared arrays; do not mutate them. |
-| `tokenizeLine(grammar, line, state)`                   | One line at a time with the previous state, for editors that re-tokenize on change.                  |
-| `scopeName(id)`                                        | Turns a scope id back into its name, for example `keyword.control.ts`.                               |
-| `decode`, `createRegistry`, `addLang`, `createGrammar` | The pieces `createLoader` is built from, if you manage your own modules.                             |
-
-### `@hilite/render`
-
-Themes, HTML, and ANSI.
-
-|                                                      |                                                                                                                                                                               |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTheme(data)`                                  | Prepares a compiled theme module for use.                                                                                                                                     |
-| `renderHtml(code, tokens, options)`                  | Returns `{ html, css? }`. Options: `theme`, or `themes` for several at once; `defaultColor`, `cssVariablePrefix`, `colorsRendering`, `classMode`, `tabindex`, `transformers`. |
-| `renderAnsi(code, tokens, theme)`                    | Truecolor escape sequences, one line per source line.                                                                                                                         |
-| `lineHighlight`, `lineDiff`, `lineFocus`             | Transformers that add `highlighted`, `diff add`/`diff remove`, and `focused` to chosen lines.                                                                                 |
-| `notationDiff`, `notationHighlight`, `notationFocus` | Same classes, driven by `// [!code ++]`, `--`, `highlight` (or `hl`) and `focus` comments. Not ported: word highlight, error levels, `{1,3}` meta strings.                    |
-| `Transformer`                                        | `{ tokens?, line?, pre? }` hooks on the token lists, each line, and the outer `pre`.                                                                                          |
-
-### `packages/compiler`
-
-Build time. Reads `tm-grammars` and the Shiki theme files and writes one module per language and per theme, a dependency map, aliases, and a size and conversion report.
+If you highlight code you do not control, read [Performance and untrusted input](https://hilite.jirimachynka.com/guide/performance.html) first. Hilite limits the time and length of each line, but one slow regex can still block the thread, so run it in a worker you can stop.
 
 ## How it works
 
@@ -131,13 +113,32 @@ Build time. Reads `tm-grammars` and the Shiki theme files and writes one module 
 5. **Scan.** At run time the scanner moves through the line one position at a time. The character there and the one before it rule out most patterns without running them. The rest are tried in the order the grammar lists them, and the first match wins. A regex is compiled on first use and shared by every rule that lists it; lines with only ASCII get a version without the Unicode tables, which V8 compiles much faster. The eight most recently used grammars keep their compiled regexes.
 6. **Walk.** A port of the TextMate loop: begin and end rules, captures that re-tokenize, while rules, injections, and end patterns that refer back to what began them.
 
-## Languages and themes
+## Working on Hilite
 
-260 languages, 65 themes. Size of each language file after brotli is listed on the docs page. A language that includes others (Markdown, Vue, HTML) loads them as well.
+You need [Bun](https://bun.sh).
 
-Grammars come from the `tm-grammars` package, themes from `@shikijs/themes`. Each keeps its own license.
+```sh
+bun install
+bun run build           # compiles the grammars and themes
+bun run build:package   # builds packages/hilite, the npm package
+bun run test
+bun run typecheck
+bun run lint
+```
 
-## Checks
+| Folder               | What it holds                                                     |
+| -------------------- | ----------------------------------------------------------------- |
+| `packages/hilite`    | The npm package, `hilite-js`                                      |
+| `packages/core`      | The tokenizer                                                     |
+| `packages/render`    | Themes, HTML, terminal output and the transformers                |
+| `packages/highlight` | Loads languages and themes, and calls the two above               |
+| `packages/compiler`  | Turns TextMate grammars and themes into ES modules, at build time |
+| `apps/bench`         | Size, speed and comparison scripts, plus most of the tests        |
+| `apps/docs`          | The docs site                                                     |
+
+Only `hilite-js` is on npm. [Internal packages](https://hilite.jirimachynka.com/api/packages.html) documents the exports of the other four.
+
+These scripts produce the numbers in this README:
 
 ```sh
 bun apps/bench/src/budgets.ts            # size budgets, exits 1 when one is exceeded
@@ -151,15 +152,7 @@ bun apps/bench/src/mutate.ts             # 34 deliberate bugs
 bun run docs                             # Astro build: writes apps/docs/dist from the reports
 ```
 
-## Requirements
-
-Node 20 or newer, or a current browser (Chrome 112, Safari 17, Firefox 116): some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24, and Chrome was tested; Safari and Firefox were not.
-
-The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite-js/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
-
-## Untrusted input
-
-Each line is limited to 500 ms of tokenizing (`tokenizeTimeLimit`, the same default as Shiki); after that the rest of the line is left unstyled. Lines of 20,000 characters or more are skipped (`tokenizeMaxLineLength`, `0` turns it off), and cap the size of code you do not control. The time limit is only checked between regex matches, so a single catastrophically backtracking match is not interrupted: a crafted grammar or input can still block the thread. If you highlight untrusted code, run it in a worker you can terminate on a deadline. Scopes can nest 2,500 deep; past that, the rest of the line keeps the scopes it had reached, so a line of open braces cannot exhaust memory.
+Changes to the npm package go in [`packages/hilite/CHANGELOG.md`](./packages/hilite/CHANGELOG.md) under Unreleased. Report bugs in [GitHub issues](https://github.com/JiriMachynka/hilite/issues).
 
 ## License
 
