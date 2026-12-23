@@ -1,6 +1,7 @@
 ---
 import '../styles.css'
 import bricolage from '../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wdth-normal.woff2?url'
+import Chevron from '../components/Chevron.astro'
 import { groups, pages, pathOf, repo, sectionOf, topNav } from '../nav.ts'
 
 interface Props {
@@ -97,16 +98,7 @@ const umamiId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID
               <details class="group" open>
                 <summary>
                   {g.title}
-                  <svg class="chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                    <path
-                      d="m4 6 4 4 4-4"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
+                  <Chevron />
                 </summary>
                 <ul>
                   {g.paths.map((p) => (
@@ -155,7 +147,8 @@ const umamiId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID
     <dialog class="search" id="search" aria-label="Search the docs">
       <form method="dialog">
         <input id="search-input" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search" />
-        <ul id="search-results" role="listbox"></ul>
+        <p id="search-note" role="status"></p>
+        <ul id="search-results" role="listbox" aria-label="Results"></ul>
       </form>
     </dialog>
     <script>

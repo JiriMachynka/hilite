@@ -53,7 +53,7 @@ import { codeToHtml, notationDiff, notationFocus, notationHighlight } from 'hili
 
 await codeToHtml(code, {
   lang: 'ts',
-  theme: 'github-dark',
+  theme: 'github-dark-default',
   transformers: [notationDiff(), notationHighlight(), notationFocus()],
 })
 ```
@@ -93,7 +93,7 @@ import { codeToHtml, lineDiff, lineFocus, lineHighlight } from 'hilite-js'
 
 await codeToHtml(code, {
   lang: 'ts',
-  theme: 'github-dark',
+  theme: 'github-dark-default',
   transformers: [lineHighlight([2]), lineDiff({ added: [3], removed: [4] }), lineFocus([1, 2])],
 })
 ```

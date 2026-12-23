@@ -54,14 +54,17 @@ interface Entry {
   path: string
   group: string
   text: string
+  names?: string[]
+  starter?: boolean
 }
 
 const dialog = document.querySelector<HTMLDialogElement>('#search')
 const input = document.querySelector<HTMLInputElement>('#search-input')
 const results = document.querySelector<HTMLUListElement>('#search-results')
+const note = document.querySelector<HTMLParagraphElement>('#search-note')
 const openers = document.querySelectorAll<HTMLButtonElement>('.search-open')
 
-if (dialog && input && results) {
+if (dialog && input && results && note) {
   let entries: Promise<Entry[]> | undefined
   let shown: Entry[] = []
   let active = 0
@@ -75,9 +78,11 @@ if (dialog && input && results) {
         const link = document.createElement('a')
         link.href = root + entry.path
         link.textContent = entry.title
-        const group = document.createElement('small')
-        group.textContent = entry.group
-        link.append(group)
+        if (entry.group !== entry.title) {
+          const group = document.createElement('small')
+          group.textContent = entry.group
+          link.append(group)
+        }
         item.append(link)
         return item
       }),
@@ -86,17 +91,25 @@ if (dialog && input && results) {
 
   const run = async () => {
     entries ??= fetch(`${root}search.json`).then((response) => response.json())
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean)
+    const typed = input.value.trim()
+    const query = typed.toLowerCase()
+    const words = query.split(/\s+/).filter(Boolean)
     active = 0
     if (!words.length) {
-      shown = []
+      shown = (await entries).filter((entry) => entry.starter)
+      note.textContent = 'Start here'
       return draw()
     }
     const score = (entry: Entry) => {
       const title = entry.title.toLowerCase()
-      const text = `${title} ${entry.text.toLowerCase()} ${entry.group.toLowerCase()}`
+      const text = `${title} ${entry.text} ${entry.group} ${entry.names?.join(' ') ?? ''}`.toLowerCase()
       if (!words.every((word) => text.includes(word))) return 0
-      return words.reduce((sum, word) => sum + (title.startsWith(word) ? 3 : title.includes(word) ? 2 : 1), 0)
+      const exact = title === query || entry.names?.includes(query) ? 10 : 0
+      const sum = words.reduce(
+        (total, word) => total + (title.startsWith(word) ? 3 : title.includes(word) ? 2 : 1),
+        exact,
+      )
+      return entry.names ? sum / 2 : sum
     }
     shown = (await entries)
       .map((entry) => ({ entry, rank: score(entry) }))
@@ -104,12 +117,16 @@ if (dialog && input && results) {
       .sort((a, b) => b.rank - a.rank)
       .slice(0, 8)
       .map(({ entry }) => entry)
+    note.textContent = shown.length
+      ? ''
+      : `No results for "${typed}". Try a language, a theme, an option or a function name.`
     draw()
   }
 
   const open = () => {
     if (!dialog.open) dialog.showModal()
     input.select()
+    run()
   }
   for (const opener of openers) opener.addEventListener('click', open)
   // The markup says Ctrl K; Apple keyboards get ⌘K.

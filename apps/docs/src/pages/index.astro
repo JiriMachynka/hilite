@@ -5,7 +5,7 @@ import Raw from '../components/Raw.astro'
 import Base from '../layouts/Base.astro'
 import { build, html as htmlChecks, langInfo, node, sizes, themeDiff, themeInfo, themeLabel, transformers } from '../lib/data.ts'
 import { byName, speedRows, timesFaster } from '../lib/figures.ts'
-import { bytesWithEmbeds, demo, dualHighlight, highlight, themeStripe } from '../lib/highlight.ts'
+import { bytesWithEmbeds, codeTheme, demo, dualHighlight, highlight, themeStripe } from '../lib/highlight.ts'
 import { int, kb, ms } from '../lib/html.ts'
 import { repo } from '../nav.ts'
 import { samples } from '../scripts/samples.ts'
@@ -41,7 +41,7 @@ const proof: [string, string][] = [
 const heroLangs = ['typescript', 'python', 'rust', 'go', 'css', 'sql'].map((id) => langInfo.get(id)!)
 const stageThemes = ['github-dark', 'github-light', 'nord', 'dracula']
 const stageSample = samples.typescript!.trimEnd()
-const stageHtml = (await highlight('typescript', stageSample)).replace(' tabindex="0"', '')
+const stageHtml = (await highlight('typescript', stageSample, codeTheme)).replace(' tabindex="0"', '')
 const themeBytes = (name: string) => themeInfo.get(name)!.brotli
 const rendererBytes = sizes.coreAndRender.brotli - sizes.core.brotli
 

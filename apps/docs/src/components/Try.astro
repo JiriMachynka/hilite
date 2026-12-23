@@ -1,6 +1,6 @@
 ---
 import { notationDiff, notationFocus, notationHighlight } from '@hilite/render'
-import { highlight, highlightWith, langIcon } from '../lib/highlight.ts'
+import { highlight, highlightWith, langIcon, sampleTheme } from '../lib/highlight.ts'
 
 // "You write" is editable and "You get" re-renders in the browser. Both are rendered here first, so the page reads fine without JS.
 interface Props {
@@ -19,7 +19,13 @@ const result = await highlightWith(
 )
 ---
 
-<div class="cols try-live" data-editor data-lang={lang} data-transformers={transformers.join(',')}>
+<div
+  class="cols try-live"
+  data-editor
+  data-lang={lang}
+  data-theme={sampleTheme.data.name}
+  data-transformers={transformers.join(',')}
+>
   <div>
     <h3>You write</h3>
     <div class="panel editor">

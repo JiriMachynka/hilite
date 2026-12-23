@@ -13,6 +13,7 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-editor]')) {
   const source = root.querySelector<HTMLElement>('.editor-src')!
   const result = root.querySelector<HTMLElement>('.editor-result')!
   const lang = root.dataset.lang ?? 'typescript'
+  const theme = root.dataset.theme!
   const names = root.dataset.transformers?.split(',').filter(Boolean) ?? []
   let run = 0
 
@@ -21,8 +22,8 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-editor]')) {
     const code = input.value
     const transformers = names.flatMap((name) => make.get(name)?.() ?? [])
     const [plain, marked] = await Promise.all([
-      highlightCode(code, lang, 'github-dark', false),
-      highlightCode(code, lang, 'github-dark', true, transformers),
+      highlightCode(code, lang, theme, false),
+      highlightCode(code, lang, theme, true, transformers),
     ])
     if (mine !== run) return
     source.innerHTML = plain

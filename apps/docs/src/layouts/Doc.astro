@@ -1,6 +1,7 @@
 ---
 import type { MarkdownHeading } from 'astro'
 import { pages, pathOf, reading, sectionOf } from '../nav.ts'
+import Chevron from '../components/Chevron.astro'
 import Base from './Base.astro'
 
 interface Props {
@@ -30,6 +31,21 @@ const outline =
       <article class="doc">
         <p class="crumb">{sectionOf(path)}</p>
         <h1>{doc.title}</h1>
+        {outline.length > 1 && (
+          <details class="toc">
+            <summary>
+              On this page
+              <Chevron />
+            </summary>
+            <ul>
+              {outline.map((o) => (
+                <li>
+                  <a href={`#${o.id}`}>{o.text}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <slot />
         <nav class="pager" aria-label="Pages">
           {prev ? (

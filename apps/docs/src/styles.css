@@ -257,7 +257,7 @@ nav.links a:hover {
   margin: 0;
   padding: 0.9rem 1.1rem;
   overflow-x: auto;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   line-height: 1.55;
   tab-size: 2;
 }
@@ -271,9 +271,14 @@ nav.links a:hover {
   border-bottom: 1px solid var(--rule);
 }
 .panel pre.shiki code {
+  font: inherit;
   font-family: var(--mono);
   background: none;
   padding: 0;
+}
+.panel > .copy ~ pre.shiki code {
+  display: inline-block;
+  padding-right: 3.5rem;
 }
 
 /* Scale bars: width is the measured value divided by the largest value in the figure. */
@@ -734,6 +739,9 @@ main > .wrap > .lede,
 .doc dt .sig-args {
   color: var(--muted);
 }
+.doc dt:target .sig-name {
+  color: var(--mark);
+}
 .doc dt:has(.sig-args) {
   padding-left: 2ch;
   text-indent: -2ch;
@@ -828,6 +836,19 @@ dialog.search::backdrop {
 .search input:focus-visible {
   outline: none;
   border-bottom-color: var(--mark);
+}
+.search p {
+  margin: 0;
+  padding: 0.9rem 1.25rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.search p:empty {
+  display: none;
+}
+.search ul:empty {
+  padding: 0.45rem;
 }
 .search ul {
   list-style: none;
@@ -1442,7 +1463,6 @@ body.docs {
   margin-bottom: 0.75rem;
 }
 .doc h2 {
-  scroll-margin-top: 5.5rem;
   font-size: 1.25rem;
   margin: 2.25rem 0 0.5rem;
   padding-top: 0;
@@ -1456,7 +1476,8 @@ body.docs {
 .doc .list li {
   line-height: 1.6;
 }
-.doc > .crumb + h1 + p {
+.doc > .crumb + h1 + p,
+.doc > .toc + p {
   color: var(--muted);
   font-size: 1.05rem;
 }
@@ -1469,7 +1490,7 @@ body.docs {
 }
 .doc .panel pre.shiki {
   padding: 0.75rem 1rem;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   line-height: 1.5;
 }
 .doc table {
@@ -1508,25 +1529,23 @@ code {
   z-index: 1;
   font: 600 0.8rem var(--body);
   color: var(--ink);
-  background: hsl(228 20% 20% / 0.85);
+  background: hsl(228 20% 20%);
   border: 1px solid hsl(0 0% 100% / 0.14);
   border-radius: var(--r-control);
   padding: 0.25rem 0.6rem;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
 }
-.panel:hover .copy,
-.copy:focus-visible {
-  opacity: 1;
+.copy:hover {
+  border-color: hsl(0 0% 100% / 0.35);
 }
 .copy:active {
   transform: scale(0.96);
 }
 @media (hover: none) {
-  .copy {
-    opacity: 1;
-    padding: 0.9rem;
+  .copy::after {
+    content: '';
+    position: absolute;
+    inset: -0.65rem -0.5rem;
   }
 }
 .anchor {
@@ -2093,6 +2112,49 @@ code {
 .group:not([open]) summary .chevron {
   transform: rotate(-90deg);
 }
+.toc {
+  display: none;
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+}
+.toc summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  padding: 0.7rem 1rem;
+  border-radius: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.toc summary::-webkit-details-marker {
+  display: none;
+}
+.toc summary .chevron {
+  transition: transform 0.15s;
+}
+.toc[open] summary .chevron {
+  transform: rotate(180deg);
+}
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.5rem;
+}
+.toc li {
+  margin: 0;
+}
+.toc a {
+  display: block;
+  padding: 0.65rem 1rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.toc a:hover {
+  color: var(--ink);
+}
 .group ul {
   margin: 0.3rem 0 0 0.65rem;
   padding: 0;
@@ -2126,6 +2188,9 @@ code {
   .outline {
     display: none;
   }
+  .toc {
+    display: block;
+  }
 }
 
 @media (max-width: 960px) {
@@ -2147,6 +2212,9 @@ code {
   }
 }
 @media (max-width: 860px) {
+  html {
+    scroll-padding-top: 7.75rem;
+  }
   body {
     background-attachment: scroll;
   }
@@ -2160,8 +2228,11 @@ code {
     grid-column: 1 / -1;
     grid-row: 2;
     overflow-x: auto;
-    padding: 0.75rem 0 0.25rem;
+    padding: 0.15rem 0 0;
     white-space: nowrap;
+  }
+  header.bar nav.links a {
+    padding: 0.7rem 0;
   }
 
   .menu-open {
@@ -2314,7 +2385,7 @@ pre.tsc {
   margin: 0;
   padding: 0.75rem 1rem;
   background: var(--code);
-  font: 0.8rem/1.5 var(--mono);
+  font: 0.85rem/1.5 var(--mono);
   white-space: pre-wrap;
   color: hsl(0 85% 72%);
 }
@@ -2332,8 +2403,11 @@ pre.tsc {
   margin: 0;
   padding: 0.9rem 1.1rem;
   overflow-x: auto;
-  font: 0.82rem/1.55 var(--mono);
+  font: 0.85rem/1.55 var(--mono);
   color: hsl(210 15% 85%);
+}
+.term pre code {
+  font: inherit;
 }
 .term-prompt {
   color: var(--muted);
@@ -2401,14 +2475,14 @@ pre.tsc {
 .editor-code {
   display: grid;
   overflow-x: auto;
-  background: #24292e;
+  background: #0d1117;
 }
 .editor-src,
 .editor-code textarea {
   grid-area: 1 / 1;
   margin: 0;
   padding: 0.9rem 1.1rem;
-  font: 0.82rem/1.55 var(--mono);
+  font: 0.85rem/1.55 var(--mono);
   tab-size: 2;
   white-space: pre;
   min-width: max-content;
@@ -2416,7 +2490,7 @@ pre.tsc {
 .doc .editor-src,
 .doc .editor-code textarea {
   padding: 0.75rem 1rem;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   line-height: 1.5;
 }
 .editor-src pre,
@@ -2596,7 +2670,7 @@ pre.tsc {
   gap: 0.4rem;
 }
 .pm .copy {
-  top: 2.6rem;
+  top: 3rem;
 }
 
 @media (max-width: 860px) {
@@ -2611,7 +2685,7 @@ pre.tsc {
     padding-block: 0.9rem;
   }
   .pm .copy {
-    top: 3.6rem;
+    top: 4.1rem;
   }
   .langs a {
     padding-block: 0.65rem;

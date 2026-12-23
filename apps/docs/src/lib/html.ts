@@ -31,8 +31,8 @@ const term = (text: string) => {
     .join('')
 }
 
-export const dl = (rows: [string, string][]) =>
-  `<dl>${rows.map(([t, d]) => `<dt>${term(t)}</dt><dd>${esc(d).replace(/`([^`]+)`/g, '<code>$1</code>')}</dd>`).join('')}</dl>`
+export const dl = (rows: [string, string][], idOf?: (name: string) => string) =>
+  `<dl>${rows.map(([t, d]) => `<dt${idOf ? ` id="${idOf(t)}"` : ''}>${term(t)}</dt><dd>${esc(d).replace(/`([^`]+)`/g, '<code>$1</code>')}</dd>`).join('')}</dl>`
 
 /** Cells are HTML and are not escaped. */
 export const table = (head: string[], rows: string[][]) =>

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { Resvg } from '@resvg/resvg-js'
 import satori from 'satori'
 import { build, sizes } from '../lib/data.ts'
-import { highlight } from '../lib/highlight.ts'
+import { codeTheme, highlight } from '../lib/highlight.ts'
 import { kb } from '../lib/html.ts'
 import iconSvg from '../../public/icon.svg?raw'
 
@@ -37,7 +37,7 @@ const sample = `const parse = (text: string) => {
   const n = Number(text)
   return Number.isNaN(n) ? null : n
 }`
-const html = await highlight('typescript', sample)
+const html = await highlight('typescript', sample, codeTheme)
 const unescape = (s: string) =>
   s
     .replace(/&lt;/g, '<')

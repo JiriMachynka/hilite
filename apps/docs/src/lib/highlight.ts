@@ -21,20 +21,21 @@ const themeData = async (name: string) => {
 export const themeColor = (data: Theme['data'], value: string) => data.replace?.[value.toLowerCase()] ?? value
 
 export const codeTheme = createTheme(await themeData('github-dark'))
+export const sampleTheme = createTheme(await themeData('github-dark-default'))
 export const lightTheme = createTheme(await themeData('github-light'))
 
 export const tokensOf = async (lang: string, code: string) => tokenize(await loader.grammar(lang), code)
 
 export const langIcon = (id: string) => iconFor(id, langInfo.get(id)?.aliases)
 
-export const highlight = async (lang: string, code: string, theme: Theme = codeTheme) => {
+export const highlight = async (lang: string, code: string, theme: Theme = sampleTheme) => {
   const grammar = await loader.grammar(lang)
   return renderHtml(code, tokenize(grammar, code), { theme }).html
 }
 
 export const highlightWith = async (lang: string, code: string, transformers: Transformer[]) => {
   const grammar = await loader.grammar(lang)
-  return renderHtml(code, tokenize(grammar, code), { theme: codeTheme, transformers }).html
+  return renderHtml(code, tokenize(grammar, code), { theme: sampleTheme, transformers }).html
 }
 
 /** A code block with its file name and a Copy button. */
