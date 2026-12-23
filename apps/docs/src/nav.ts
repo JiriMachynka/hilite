@@ -12,7 +12,7 @@ interface Page {
 export const pages: Record<string, Page> = {
   'guide/index.html': {
     title: 'Introduction',
-    description: `Hilite is a syntax highlighter that produces Shiki's HTML on the JavaScript regex engine, with ${build.languages.length} languages compiled ahead of time.`,
+    description: `Hilite is a syntax highlighter that writes the same markup as Shiki on the JavaScript regex engine, with ${build.languages.length} languages compiled ahead of time.`,
   },
   'guide/concepts.html': {
     title: 'Concepts',

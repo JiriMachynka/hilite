@@ -5,7 +5,7 @@ import { transformerNotationDiff, transformerNotationFocus, transformerNotationH
 import { createHighlighterCore } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 import { hiliteFor } from './lib/hilite.ts'
-import { shikiLangs } from './lib/reference.ts'
+import { shikiHtml, shikiLangs } from './lib/reference.ts'
 import { loadHiliteTheme } from './lib/themes.ts'
 
 // Shiki marks lines through comments like `// [!code ++]`. Hilite takes line numbers, so each case
@@ -75,7 +75,7 @@ for (const [lang, { comment, lines }] of Object.entries(samples)) {
     })
     const at = (kind: string) => lines.flatMap((_, i) => (kinds[(i + shift) % kinds.length] === kind ? [i + 1] : []))
     const code = lines.join('\n')
-    const want = shiki.codeToHtml(marked.join('\n'), {
+    const want = shikiHtml(shiki, marked.join('\n'), {
       lang,
       theme: 'github-dark',
       transformers: [transformerNotationDiff(), transformerNotationHighlight(), transformerNotationFocus()],
@@ -193,12 +193,12 @@ for (const themeName of notationThemes) {
       })
       shikis.set(c.lang, shiki)
     }
-    const shikiHtml = shiki.codeToHtml(c.code, {
+    const raw = shikiHtml(shiki, c.code, {
       lang: c.lang,
       theme: themeName,
       transformers: [transformerNotationDiff(), transformerNotationHighlight(), transformerNotationFocus()],
     })
-    const want = c.strayNewline ? shikiHtml.replace('\n</code>', '</code>') : shikiHtml
+    const want = c.strayNewline ? raw.replace('\n</code>', '</code>') : raw
     const got = renderHtml(c.code, hiliteFor(c.lang).tokens(c.code), {
       theme: hiliteTheme,
       transformers: [notationDiff(), notationHighlight(), notationFocus()],

@@ -6,6 +6,7 @@ import { createHighlighterCore } from 'shiki/core'
 import type { ThemeRegistrationRaw } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 import { hiliteFrom } from '../src/lib/hilite.ts'
+import { shikiHtml } from '../src/lib/reference.ts'
 import { grammar } from './helpers.ts'
 
 const lang = grammar('demo', [
@@ -61,26 +62,38 @@ const lightTheme = createTheme(compileTheme(light))
 
 test('single theme html is byte for byte what Shiki writes', () => {
   expect(renderHtml(code, tokens, { theme: darkTheme }).html).toBe(
-    shiki.codeToHtml(code, { lang: 'demo', theme: 't-dark' }),
+    shikiHtml(shiki, code, { lang: 'demo', theme: 't-dark' }),
   )
 })
 
 test('dual themes use CSS variables like Shiki', () => {
-  const want = shiki.codeToHtml(code, { lang: 'demo', themes: { light: 't-light', dark: 't-dark' } })
+  const want = shikiHtml(shiki, code, { lang: 'demo', themes: { light: 't-light', dark: 't-dark' } })
   expect(renderHtml(code, tokens, { themes: { light: lightTheme, dark: darkTheme } }).html).toBe(want)
-  expect(want).toContain('--shiki-dark')
+  expect(want).toContain('--hilite-dark')
+})
+
+test('the class and variables carry the Hilite name, and the prefix can be changed', () => {
+  const themes = { light: lightTheme, dark: darkTheme }
+  expect(renderHtml(code, tokens, { theme: darkTheme }).html).toStartWith('<pre class="hilite t-dark"')
+  const { html } = renderHtml(code, tokens, { themes })
+  expect(html).toStartWith('<pre class="hilite hilite-themes t-light t-dark"')
+  expect(html).toContain('--hilite-dark-bg:')
+  expect(html).not.toContain('shiki')
+  const old = renderHtml(code, tokens, { themes, cssVariablePrefix: '--shiki-' }).html
+  expect(old).toContain('--shiki-dark-bg:')
+  expect(old).not.toContain('--hilite-')
 })
 
 test('no default color puts every theme behind variables', () => {
   const options = { themes: { light: 't-light', dark: 't-dark' }, defaultColor: false } as const
-  const want = shiki.codeToHtml(code, { lang: 'demo', ...options })
+  const want = shikiHtml(shiki, code, { lang: 'demo', ...options })
   expect(renderHtml(code, tokens, { themes: { light: lightTheme, dark: darkTheme }, defaultColor: false }).html).toBe(
     want,
   )
 })
 
 test('light-dark() default color matches Shiki', () => {
-  const want = shiki.codeToHtml(code, {
+  const want = shikiHtml(shiki, code, {
     lang: 'demo',
     themes: { light: 't-light', dark: 't-dark' },
     defaultColor: 'light-dark()',
@@ -92,11 +105,11 @@ test('light-dark() default color matches Shiki', () => {
 
 test('themes without the default color key are rejected, as in Shiki', () => {
   const themes = { dim: lightTheme, dark: darkTheme }
-  expect(() => shiki.codeToHtml(code, { lang: 'demo', themes: { dim: 't-light', dark: 't-dark' } })).toThrow()
+  expect(() => shikiHtml(shiki, code, { lang: 'demo', themes: { dim: 't-light', dark: 't-dark' } })).toThrow()
   expect(() => renderHtml(code, tokens, { themes })).toThrow('no "light" entry')
   expect(() => renderHtml(code, tokens, { themes, defaultColor: 'light-dark()' })).toThrow('needs `light` and `dark`')
-  expect(renderHtml(code, tokens, { themes, defaultColor: 'dim' }).html).toContain('--shiki-dark')
-  expect(renderHtml(code, tokens, { themes, defaultColor: false }).html).toContain('--shiki-dim')
+  expect(renderHtml(code, tokens, { themes, defaultColor: 'dim' }).html).toContain('--hilite-dark')
+  expect(renderHtml(code, tokens, { themes, defaultColor: false }).html).toContain('--hilite-dim')
 })
 
 test('class mode swaps inline styles for classes and a stylesheet', () => {
@@ -123,7 +136,7 @@ test('transformers can edit lines and the pre element', () => {
 
 test('tokens that differ only in background or token type stay separate spans', () => {
   const html = renderHtml(code, tokens, { theme: darkTheme }).html
-  expect(html).toBe(shiki.codeToHtml(code, { lang: 'demo', theme: 't-dark' }))
+  expect(html).toBe(shikiHtml(shiki, code, { lang: 'demo', theme: 't-dark' }))
   // Same color, different background (and string vs other): vscode-textmate keeps them apart.
   expect(html).toContain('<span style="color:#FFFF00">let</span><span style="color:#FFFF00"> b</span>')
 })
@@ -165,7 +178,7 @@ test('tokens that look the same but differ in background or token type stay sepa
   const highlighter = await createHighlighterCore({ themes: [flat], langs: [{ ...pairs, repository: {} }], engine })
   const reg = createRegistry([{ name: 'pairs', grammar: pairs, injectTo: [] }])
   const html = renderHtml(text, hiliteFrom(reg, 'pairs').tokens(text), { theme: createTheme(compileTheme(flat)) }).html
-  expect(html).toBe(highlighter.codeToHtml(text, { lang: 'pairs', theme: 'flat' }))
+  expect(html).toBe(shikiHtml(highlighter, text, { lang: 'pairs', theme: 'flat' }))
   expect(html).toContain('<span style="color:#FF0000">a</span><span style="color:#FF0000">b</span>')
   expect(html).toContain('<span style="color:#00FF00">c</span><span style="color:#00FF00">d</span>')
 })
@@ -193,7 +206,7 @@ test('strict parent selectors only look at the direct parent', async () => {
   const html = renderHtml(text, hiliteFrom(reg, 'nested').tokens(text), {
     theme: createTheme(compileTheme(strict)),
   }).html
-  expect(html).toBe(highlighter.codeToHtml(text, { lang: 'nested', theme: 'strict' }))
+  expect(html).toBe(shikiHtml(highlighter, text, { lang: 'nested', theme: 'strict' }))
   expect(html).toContain('color:#FF0000')
   expect(html).toContain('font-weight:bold')
 })
@@ -208,7 +221,7 @@ test('built-in line transformers add the classes Shiki uses for notation', async
   expect(html).toContain('<span class="line diff add">')
   expect(html).toContain('<span class="line diff remove">')
   expect(html).toContain('<span class="line focused">')
-  expect(html).toMatch(/<pre class="shiki t-dark has-highlighted has-diff has-focused"/)
+  expect(html).toMatch(/<pre class="hilite t-dark has-highlighted has-diff has-focused"/)
 })
 
 test('comment markers match Shiki notation transformers', async () => {
@@ -228,7 +241,7 @@ test('comment markers match Shiki notation transformers', async () => {
     theme: darkTheme,
     transformers: [notationDiff(), notationHighlight(), notationFocus()],
   })
-  const want = shiki.codeToHtml(marked, {
+  const want = shikiHtml(shiki, marked, {
     lang: 'demo',
     theme: 't-dark',
     transformers: [transformerNotationDiff(), transformerNotationHighlight(), transformerNotationFocus()],
@@ -246,6 +259,6 @@ test('array scope entries are single selectors even when they contain a comma', 
   ])
   const highlighter = await createHighlighterCore({ themes: [odd], langs: [{ ...lang, repository: {} }], engine })
   const html = renderHtml(code, tokens, { theme: createTheme(compileTheme(odd)) }).html
-  expect(html).toBe(highlighter.codeToHtml(code, { lang: 'demo', theme: 'odd' }))
+  expect(html).toBe(shikiHtml(highlighter, code, { lang: 'demo', theme: 'odd' }))
   expect(html).toContain('font-weight:bold')
 })

@@ -2,7 +2,7 @@ export const kb = (n: number) => (n / 1024).toFixed(1)
 export const int = (n: number) => n.toLocaleString('en-US')
 export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-export const plainCode = (code: string) => `<pre class="shiki"><code>${esc(code)}</code></pre>`
+export const plainCode = (code: string) => `<pre class="hilite"><code>${esc(code)}</code></pre>`
 export const ms = (n: number) => `${n.toFixed(0)} ms`
 
 export const slug = (text: string) =>

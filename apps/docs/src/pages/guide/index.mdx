@@ -11,7 +11,7 @@ Hilite is a syntax highlighter. It runs the TextMate grammars and themes VS Code
 
 - **No WebAssembly.** The tokenizer is {kb(sizes.core.brotli)} KB brotli. Shiki with Oniguruma ships a wasm binary on top of its core.
 - **Only the languages on the page.** Each of the {build.languages.length} languages is its own module, so a bundler gives it its own chunk and the browser fetches it when needed.
-- **Same output.** HTML is byte for byte what Shiki writes in {int(html.ok)} of {int(html.all)} checks across every language. See [Compatibility](compat.html).
+- **Same output.** Apart from the `hilite` class and variable names, HTML is byte for byte what Shiki writes in {int(html.ok)} of {int(html.all)} checks across every language. See [Compatibility](compat.html).
 - **Fast from the first call.** On Node, a 2,000 line file takes {ms(node.hilite.cold)} in a fresh process, loading included, and {ms(node.hilite.warm)} once warm. See [Benchmarks](../benchmarks.html).
 
 ## When it is not the right tool

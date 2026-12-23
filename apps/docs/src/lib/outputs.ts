@@ -88,7 +88,7 @@ export const scopeExplorer = async (lang: string, code: string, theme: Theme = c
       )
       .join(''),
   )
-  return `<pre class="shiki" style="background-color:${esc(themeColor(theme.data, theme.data.bg))};color:${esc(theme.data.fg)}" tabindex="0"><code>${lines
+  return `<pre class="hilite" style="background-color:${esc(themeColor(theme.data, theme.data.bg))};color:${esc(theme.data.fg)}" tabindex="0"><code>${lines
     .map((line) => `<span class="line">${line}</span>`)
     .join('\n')}</code></pre>`
 }

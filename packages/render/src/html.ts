@@ -151,7 +151,7 @@ export interface Rendered {
 
 export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions): Rendered => {
   const lines = splitLines(code)
-  const prefix = options.cssVariablePrefix ?? '--shiki-'
+  const prefix = options.cssVariablePrefix ?? '--hilite-'
   const rendering = options.colorsRendering ?? 'css-vars'
   let preClass: string
   let preStyle: string
@@ -216,7 +216,7 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
         .join(';')
     const fg = rootColors('fg')
     const bg = rootColors('bg')
-    preClass = `shiki shiki-themes ${entries.map(([, t]) => t.data.name).join(' ')}`
+    preClass = `hilite hilite-themes ${entries.map(([, t]) => t.data.name).join(' ')}`
     preStyle = defaultColor ? `background-color:${bg};color:${fg}` : [fg, bg].join(';')
   } else {
     const theme = options.theme!
@@ -226,7 +226,7 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
         .join('\n')
     else
       renderLines = lines.map((line, i) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? []).map(fromStyled)))
-    preClass = `shiki ${theme.data.name || ''}`
+    preClass = `hilite ${theme.data.name || ''}`
     preStyle = `background-color:${themeColor(theme, 'bg')};color:${themeColor(theme, 'fg')}`
   }
 

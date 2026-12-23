@@ -10,7 +10,7 @@ export const dual = htmlOutput('typescript', 'const answer = 42\nconsole.log(`Th
   themes: { light: lightTheme, dark: codeTheme },
 })
 
-Pass `themes` instead of `theme` and every token carries one CSS variable per theme. The markup is what Shiki writes, so Shiki's CSS recipes work unchanged.
+Pass `themes` instead of `theme` and every token carries one CSS variable per theme. The markup is Shiki's with `hilite` in the class and variable names, so a CSS recipe written for Shiki works once you rename those.
 
 ```typescript title="dual.ts"
 await codeToHtml(code, {
@@ -19,7 +19,7 @@ await codeToHtml(code, {
 })
 ```
 
-The light colors are written inline and the dark ones wait in `--shiki-dark`. Both panels hold the same markup; the second applies the CSS from the next section.
+The light colors are written inline and the dark ones wait in `--hilite-dark`. Both panels hold the same markup; the second applies the CSS from the next section.
 
 <div class="cols outputs">
   <Raw html={dual.then((d) => outPanel('Output: as written', d.html))} />
@@ -32,10 +32,10 @@ The light colors are written inline and the dark ones wait in `--shiki-dark`. Bo
 
 ```css title="highlight.css"
 @media (prefers-color-scheme: dark) {
-  .shiki,
-  .shiki span {
-    color: var(--shiki-dark) !important;
-    background-color: var(--shiki-dark-bg) !important;
+  .hilite,
+  .hilite span {
+    color: var(--hilite-dark) !important;
+    background-color: var(--hilite-dark-bg) !important;
   }
 }
 ```
@@ -43,10 +43,10 @@ The light colors are written inline and the dark ones wait in `--shiki-dark`. Bo
 ## Switch with a class
 
 ```css title="highlight.css"
-html.dark .shiki,
-html.dark .shiki span {
-  color: var(--shiki-dark) !important;
-  background-color: var(--shiki-dark-bg) !important;
+html.dark .hilite,
+html.dark .hilite span {
+  color: var(--hilite-dark) !important;
+  background-color: var(--hilite-dark-bg) !important;
 }
 ```
 
@@ -67,6 +67,6 @@ await codeToHtml(code, { lang: 'ts', themes, defaultColor: 'light-dark()' })
 
 ## More than two themes
 
-Add as many keys as you like. A third theme named `contrast` gets `--shiki-contrast` and `--shiki-contrast-bg`.
+Add as many keys as you like. A third theme named `contrast` gets `--hilite-contrast` and `--hilite-contrast-bg`.
 
 If none of your keys is `light`, name the one to write inline with `defaultColor`, or pass `false`. Otherwise the call throws, as it does in Shiki.

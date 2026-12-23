@@ -143,7 +143,7 @@ const compareGroups: [string, Row[]][] = [
       ['Diff and focus lines', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'Plugins']],
       ['Terminal output', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'No']],
       [
-        'Same HTML as Shiki',
+        'Same markup as Shiki',
         [`${int(html.ok)} of ${int(html.all)}`, 'Reference', 'Reference', 'Reference', 'No', 'No', 'No'],
       ],
     ],
@@ -204,7 +204,7 @@ const accuracyRows: [string, string, string][] = [
   [
     'HTML vs Shiki',
     `${int(html.ok)} of ${int(html.all)}`,
-    'byte for byte: single theme, light and dark pair, CSS variables',
+    'byte for byte apart from class and variable names: single theme, light and dark pair, CSS variables',
   ],
   [
     'Themes',

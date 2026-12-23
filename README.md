@@ -89,12 +89,12 @@ Reproduce with `bun apps/bench/src/size.ts`, `compare.ts` and `speed-all.ts`.
 
 The reference is Shiki with Oniguruma, fed the same grammars.
 
-| Check                       |          Identical | Covers                                                               |
-| --------------------------- | -----------------: | -------------------------------------------------------------------- |
-| Tokens vs Shiki + Oniguruma | 140,249 of 140,249 | 260 languages; sample, truncated, CRLF, empty, and edge inputs       |
-| HTML vs Shiki               |     3,987 of 3,987 | byte for byte: single theme, light and dark pair, CSS variables      |
-| Themes                      |         780 of 780 | 65 bundled themes, alone and paired, six languages                   |
-| Mutation check              |           34 of 34 | deliberate bugs in the tokenizer and renderer, each caught by a test |
+| Check                       |          Identical | Covers                                                                                              |
+| --------------------------- | -----------------: | --------------------------------------------------------------------------------------------------- |
+| Tokens vs Shiki + Oniguruma | 140,249 of 140,249 | 260 languages; sample, truncated, CRLF, empty, and edge inputs                                      |
+| HTML vs Shiki               |     3,987 of 3,987 | byte for byte apart from class and variable names: single theme, light and dark pair, CSS variables |
+| Themes                      |         780 of 780 | 65 bundled themes, alone and paired, six languages                                                  |
+| Mutation check              |           34 of 34 | deliberate bugs in the tokenizer and renderer, each caught by a test                                |
 
 [Compatibility](https://hilite.jirimachynka.com/guide/compat.html) lists the known differences.
 

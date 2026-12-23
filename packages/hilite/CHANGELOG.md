@@ -1,8 +1,8 @@
 # Changelog
 
-What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hilite-js). While the version starts with `0.`, a minor release (0.1 to 0.2) can change the API, and this file says how to update.
+What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hilite-js). While the version starts with `0.`, any release can include a breaking change. Those entries start with "Breaking" and say how to update.
 
-## Unreleased
+## 0.1.1 (2026-12-23)
 
 ### Added
 
@@ -10,6 +10,7 @@ What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hili
 
 ### Changed
 
+- Breaking: the HTML uses Hilite's own names. The classes `shiki` and `shiki-themes` are now `hilite` and `hilite-themes`, and CSS variables start with `--hilite-` instead of `--shiki-`. Rename them in your CSS. To keep the old variables, pass `cssVariablePrefix: '--shiki-'`.
 - The homepage link on npm opens the docs instead of the GitHub README.
 - The README links to the docs and lists the browsers Hilite was tested in: Chromium 159, Firefox 159 and WebKit 27.2.
 

@@ -30,7 +30,7 @@ const html = await codeToHtml(code, {
   themes: { light: 'github-light', dark: 'github-dark' },
 })`
 const proof: [string, string][] = [
-  [`${int(htmlChecks.ok)} of ${int(htmlChecks.all)}`, 'HTML outputs are byte for byte the same'],
+  [`${int(htmlChecks.ok)} of ${int(htmlChecks.all)}`, 'HTML outputs are byte for byte the same, class and variable names aside'],
   [`${int(themeDiff.ok)} of ${int(themeDiff.all)}`, 'theme renders match, alone and in pairs'],
   [
     `${int(transformers.notation.ok)} of ${int(transformers.notation.all)}`,
@@ -285,7 +285,7 @@ const structuredData = {
       </div>
     </section>
     <section class="sect">
-      <h2>Coming from Shiki? Change one import</h2>
+      <h2>Coming from Shiki? Change the import</h2>
       <div class="switch">
         <Raw html={demo(dropSource, [notationDiff()], 'highlight.ts')} />
         <ul class="proof">
@@ -300,8 +300,8 @@ const structuredData = {
         </ul>
       </div>
       <p class="say after">
-        The function names, the common options and the HTML are Shiki's, so existing CSS, themes and snapshot tests keep
-        passing. <a href="guide/migrate.html">Migrate from Shiki</a>
+        The function names, the common options and the markup are Shiki's, and its themes work as they are. In your CSS,
+        rename <code>.shiki</code> to <code>.hilite</code> and <code>--shiki-</code> to <code>--hilite-</code>. <a href="guide/migrate.html">Migrate from Shiki</a>
       </p>
     </section>
   </div>

@@ -6,7 +6,7 @@ export const optionRows: [string, string][] = [
     'defaultColor',
     'Which key of `themes` is written inline. Default `"light"`; a key that is not in `themes` throws. `false` writes none, `"light-dark()"` uses the CSS function.',
   ],
-  ['cssVariablePrefix', 'Prefix of the variables. Default `--shiki-`.'],
+  ['cssVariablePrefix', 'Prefix of the variables. Default `--hilite-`.'],
   ['colorsRendering', '`"css-vars"` (default) or `"none"` to drop the variables.'],
   ['classMode', 'Classes and a stylesheet instead of inline styles. Single theme only.'],
   ['tabindex', 'The `pre` tabindex. `false` removes it.'],

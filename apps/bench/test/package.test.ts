@@ -5,6 +5,7 @@ import { bundledLanguagesInfo, bundledThemesInfo } from 'hilite-js'
 import * as core from 'hilite-js/core'
 import { createHighlighterCore } from 'hilite-js/core'
 import { createHighlighter as createShiki } from 'shiki'
+import { shikiHtml } from '../src/lib/reference.ts'
 
 const code = 'const answer: number = 42 // [!code ++]\nlet s = `a${1}`'
 const shiki = await createShiki({
@@ -14,14 +15,14 @@ const shiki = await createShiki({
 
 test('codeToHtml works with nothing set up and matches Shiki', async () => {
   expect(await codeToHtml(code, { lang: 'ts', theme: 'github-dark' })).toBe(
-    shiki.codeToHtml(code, { lang: 'ts', theme: 'github-dark' }),
+    shikiHtml(shiki, code, { lang: 'ts', theme: 'github-dark' }),
   )
 })
 
 test('light and dark themes by name', async () => {
   const themes = { light: 'github-light', dark: 'github-dark' } as const
   expect(await codeToHtml('SELECT 1', { lang: 'sql', themes })).toBe(
-    shiki.codeToHtml('SELECT 1', { lang: 'sql', themes }),
+    shikiHtml(shiki, 'SELECT 1', { lang: 'sql', themes }),
   )
 })
 
@@ -29,7 +30,7 @@ test('transformers, ANSI and a fresh highlighter all work', async () => {
   const html = await codeToHtml(code, { lang: 'typescript', theme: 'nord', transformers: [notationDiff()] })
   expect(html).toContain('diff add')
   expect(await codeToAnsi('x = 1', { lang: 'python', theme: 'github-dark' })).toContain('\x1b[38;2;')
-  expect(await createHighlighter().codeToHtml('x', { lang: 'py', theme: 'nord' })).toContain('<pre class="shiki nord"')
+  expect(await createHighlighter().codeToHtml('x', { lang: 'py', theme: 'nord' })).toContain('<pre class="hilite nord"')
 })
 
 test('lists what is bundled', () => {
@@ -62,7 +63,7 @@ test('the core entry takes only the languages you hand it', async () => {
     themes: { nord: () => import('hilite-js/themes/nord') },
   })
   expect(await small.codeToHtml('x = 1', { lang: 'python', theme: 'nord' })).toBe(
-    shiki.codeToHtml('x = 1', { lang: 'python', theme: 'nord' }),
+    shikiHtml(shiki, 'x = 1', { lang: 'python', theme: 'nord' }),
   )
 })
 
@@ -100,7 +101,7 @@ test('a hostile line is cut off instead of hanging the process', async () => {
 test('lines past the max length are left unstyled, like Shiki', async () => {
   const text = 'const a = 1\nlet b = 2'
   expect(await codeToHtml(text, { lang: 'ts', theme: 'nord', tokenizeMaxLineLength: 12 })).toBe(
-    shiki.codeToHtml(text, { lang: 'ts', theme: 'nord', tokenizeMaxLineLength: 12 }),
+    shikiHtml(shiki, text, { lang: 'ts', theme: 'nord', tokenizeMaxLineLength: 12 }),
   )
 })
 

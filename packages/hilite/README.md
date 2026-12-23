@@ -22,7 +22,7 @@
 Syntax highlighting with the TextMate grammars and themes VS Code uses, on the JavaScript regex engine. No WebAssembly, nothing to configure.
 
 - **Tiny.** The tokenizer is 5.6 KB brotli. With the renderer, five languages and a theme it comes to 40 KB. Shiki takes 66 KB with precompiled grammars and 211 KB with Oniguruma.
-- **Same output as Shiki.** HTML is byte-identical to Shiki's `codeToHtml`, and tokens match Shiki with Oniguruma on 260 languages.
+- **Same output as Shiki.** Apart from the `hilite` class and variable names, HTML is byte-identical to Shiki's `codeToHtml`. Tokens match Shiki with Oniguruma on 260 languages.
 - **Fast.** On Node, a 2,000-line file takes 94 ms on the first run, import included, and 11 ms once warm. Shiki with precompiled grammars takes 224 ms and 92 ms.
 - **Loads what you show.** 260 languages and 65 themes are included. Each loads the first time it is used, as its own file.
 - **Typed.** Language and theme names are typed, so a typo is a compile error.
@@ -58,7 +58,7 @@ The result is a `<pre>` with inline colors. Put it on the page as it is.
 await codeToHtml(code, { lang: 'ts', themes: { light: 'github-light', dark: 'github-dark' } })
 ```
 
-Colors come out as CSS variables, the same ones Shiki writes. [Dual themes](https://hilite.jirimachynka.com/guide/dual-themes.html) has the CSS that switches between them.
+Colors come out as CSS variables that start with `--hilite-`. [Dual themes](https://hilite.jirimachynka.com/guide/dual-themes.html) has the CSS that switches between them.
 
 ## Diff, highlight and focus
 

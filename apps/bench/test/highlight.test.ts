@@ -6,6 +6,7 @@ import aliases from '../../../dist/aliases.js'
 import deps from '../../../dist/deps.js'
 import langs from '../../../dist/langs/index.js'
 import themes from '../../../dist/themes/index.js'
+import { shikiHtml } from '../src/lib/reference.ts'
 
 const hilite = createHighlighter({ langs, deps, aliases, themes })
 const code = 'const answer: number = 42 // [!code ++]\nlet s = `a${1}`'
@@ -13,13 +14,13 @@ const shiki = await createShiki({ langs: ['typescript', 'python'], themes: ['git
 
 test('codeToHtml matches Shiki for one theme', async () => {
   expect(await hilite.codeToHtml(code, { lang: 'typescript', theme: 'github-dark' })).toBe(
-    shiki.codeToHtml(code, { lang: 'typescript', theme: 'github-dark' }),
+    shikiHtml(shiki, code, { lang: 'typescript', theme: 'github-dark' }),
   )
 })
 
 test('codeToHtml matches Shiki for light and dark', async () => {
   const themes = { light: 'github-light', dark: 'github-dark' } as const
-  expect(await hilite.codeToHtml(code, { lang: 'ts', themes })).toBe(shiki.codeToHtml(code, { lang: 'ts', themes }))
+  expect(await hilite.codeToHtml(code, { lang: 'ts', themes })).toBe(shikiHtml(shiki, code, { lang: 'ts', themes }))
 })
 
 test('transformers pass through', async () => {

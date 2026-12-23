@@ -5,7 +5,7 @@ import { createHighlighterCore } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 import { corpusLangs, snippetsFor } from './lib/corpus.ts'
 import { hiliteFor } from './lib/hilite.ts'
-import { shikiLangs } from './lib/reference.ts'
+import { shikiHtml, shikiLangs } from './lib/reference.ts'
 import { cssVariablesTheme, hiliteCssVariablesTheme, loadHiliteTheme } from './lib/themes.ts'
 
 const args = process.argv.slice(2)
@@ -50,7 +50,7 @@ for (const lang of targets) {
     const tokens = hilite.tokens(snippet.code)
     for (const c of cases) {
       all++
-      const want = shiki.codeToHtml(snippet.code, { lang, ...c.shiki })
+      const want = shikiHtml(shiki, snippet.code, { lang, ...c.shiki })
       const got = renderHtml(snippet.code, tokens, c.hilite).html
       if (want === got) ok++
       else if (verbose) console.log(`  [${lang}/${snippet.label}/${c.id}]\n    ${firstDiff(want, got)}`)

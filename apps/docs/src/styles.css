@@ -253,7 +253,7 @@ nav.links a:hover {
   overflow: hidden;
   border: 1px solid var(--line);
 }
-.panel pre.shiki {
+.panel pre.hilite {
   margin: 0;
   padding: 0.9rem 1.1rem;
   overflow-x: auto;
@@ -270,13 +270,13 @@ nav.links a:hover {
   color: var(--muted);
   border-bottom: 1px solid var(--rule);
 }
-.panel pre.shiki code {
+.panel pre.hilite code {
   font: inherit;
   font-family: var(--mono);
   background: none;
   padding: 0;
 }
-.panel > .copy ~ pre.shiki code {
+.panel > .copy ~ pre.hilite code {
   display: inline-block;
   padding-right: 3.5rem;
 }
@@ -1146,17 +1146,17 @@ dialog.search::backdrop {
   grid-area: 1 / 1;
   min-width: 0;
 }
-.split-code pre.shiki {
+.split-code pre.hilite {
   font-size: 0.95rem;
   overflow: hidden;
 }
 .split-code .dark {
   clip-path: inset(0 0 0 var(--split));
 }
-.split-code .dark .shiki,
-.split-code .dark .shiki span {
-  color: var(--shiki-dark) !important;
-  background-color: var(--shiki-dark-bg) !important;
+.split-code .dark .hilite,
+.split-code .dark .hilite span {
+  color: var(--hilite-dark) !important;
+  background-color: var(--hilite-dark-bg) !important;
 }
 .split-code::after {
   content: '';
@@ -1488,7 +1488,7 @@ body.docs {
 .doc .panel .name {
   display: none;
 }
-.doc .panel pre.shiki {
+.doc .panel pre.hilite {
   padding: 0.75rem 1rem;
   font-size: 0.85rem;
   line-height: 1.5;
@@ -1818,7 +1818,7 @@ code {
 }
 .play-nums,
 .play-code textarea,
-.play-code pre.shiki {
+.play-code pre.hilite {
   margin: 0;
   padding: 1.25rem 0;
   font: 0.95rem/1.75 var(--mono);
@@ -1840,14 +1840,14 @@ code {
   position: relative;
   padding-right: 1.5rem;
 }
-.play-code pre.shiki {
+.play-code pre.hilite {
   position: relative;
   border: 0;
   border-radius: 0;
   overflow: visible;
   background: none !important;
 }
-.play-code pre.shiki code {
+.play-code pre.hilite code {
   padding: 0;
   font-size: inherit;
   background: none;
@@ -2370,16 +2370,16 @@ code {
 .markup summary:hover {
   color: var(--ink);
 }
-.markup pre.shiki {
+.markup pre.hilite {
   max-height: 16rem;
   overflow: auto;
 }
-.doc .panel.as-dark .shiki,
-.doc .panel.as-dark .shiki span,
-.as-dark .shiki,
-.as-dark .shiki span {
-  color: var(--shiki-dark) !important;
-  background-color: var(--shiki-dark-bg) !important;
+.doc .panel.as-dark .hilite,
+.doc .panel.as-dark .hilite span,
+.as-dark .hilite,
+.as-dark .hilite span {
+  color: var(--hilite-dark) !important;
+  background-color: var(--hilite-dark-bg) !important;
 }
 pre.tsc {
   margin: 0;
@@ -2495,7 +2495,7 @@ pre.tsc {
 }
 .editor-src pre,
 .editor-src code,
-.doc .editor-src pre.shiki {
+.doc .editor-src pre.hilite {
   margin: 0;
   padding: 0;
   font: inherit;

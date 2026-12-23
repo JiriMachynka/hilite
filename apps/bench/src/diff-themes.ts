@@ -7,7 +7,7 @@ import { createHighlighterCore } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 import { snippetsFor } from './lib/corpus.ts'
 import { hiliteFor } from './lib/hilite.ts'
-import { shikiLangs } from './lib/reference.ts'
+import { shikiHtml, shikiLangs } from './lib/reference.ts'
 
 // Every bundled theme, on a spread of languages, single theme and paired with another one.
 const langs = ['typescript', 'css', 'python', 'markdown', 'html', 'rust']
@@ -34,12 +34,12 @@ for (const lang of langs) {
     const cases: { name: string; want: string; got: string }[] = [
       {
         name: t.id,
-        want: shiki.codeToHtml(full.code, { lang, theme: t.id }),
+        want: shikiHtml(shiki, full.code, { lang, theme: t.id }),
         got: renderHtml(full.code, tokens, { theme: t.theme }).html,
       },
       {
         name: `${t.id}+${pair.id}`,
-        want: shiki.codeToHtml(full.code, { lang, themes: { light: t.id, dark: pair.id } }),
+        want: shikiHtml(shiki, full.code, { lang, themes: { light: t.id, dark: pair.id } }),
         got: renderHtml(full.code, tokens, { themes: { light: t.theme, dark: pair.theme } }).html,
       },
     ]

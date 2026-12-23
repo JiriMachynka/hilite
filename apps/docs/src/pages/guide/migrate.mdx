@@ -2,7 +2,7 @@
 layout: ../../layouts/Doc.astro
 ---
 
-Hilite takes the same grammars and themes and writes the same HTML. The API is smaller and loads lazily, so some calls change shape.
+Hilite takes the same grammars and themes and writes the same HTML, with `hilite` in place of `shiki` in the class and variable names. The API is smaller and loads lazily, so some calls change shape.
 
 ## Before and after
 
@@ -39,13 +39,25 @@ const html = await codeToHtml(code, {
   </div>
 </div>
 
+## Update your CSS
+
+If your CSS targets Shiki's markup, rename three things:
+
+| Shiki           | Hilite           |
+| --------------- | ---------------- |
+| `.shiki`        | `.hilite`        |
+| `.shiki-themes` | `.hilite-themes` |
+| `--shiki-`      | `--hilite-`      |
+
+To keep the old variable names, pass `cssVariablePrefix: '--shiki-'`. HTML snapshots in your tests contain the class, so update those too.
+
 ## What maps over
 
 | Shiki                                                          | Hilite                                                                                                                      |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `createHighlighter({ themes, langs })`                         | Nothing to set up: `codeToHtml` loads languages and themes on first use. `createHighlighter()` gives you your own instance. |
 | `codeToHtml` (sync once loaded)                                | `codeToHtml`, always async.                                                                                                 |
-| `themes: { light, dark }`, `defaultColor`, `cssVariablePrefix` | Same options, same output.                                                                                                  |
+| `themes: { light, dark }`, `defaultColor`, `cssVariablePrefix` | Same options. The default prefix is `--hilite-`.                                                                            |
 | `transformerNotationDiff`, `Highlight`, `Focus`                | `notationDiff`, `notationHighlight`, `notationFocus`.                                                                       |
 | `transformerMetaHighlight` line ranges                         | `lineHighlight`, `lineDiff`, `lineFocus` take line numbers directly.                                                        |
 | `codeToTokens`                                                 | `codeToTokens(code, lang)` returns scope ids without colors. Style them with `renderHtml`.                                  |

@@ -33,7 +33,7 @@ Hilite next to the libraries you would otherwise pick. Every number was measured
 - It is the smallest highlighter that uses TextMate grammars: {kbText(sizes.fiveLanguages.brotli)}, against {kbText(compare.sizes.shikiJsRaw)} for Shiki with precompiled grammars and {kbText(compare.sizes.starry + compare.sizes.starryWasm)} for starry-night with its WebAssembly.
 - It has the shortest first run in that group: {ms(node.hilite.cold)}, against {ms(node.jsraw.cold)} for Shiki precompiled and {ms(node.starry.cold)} for starry-night.
 - It is also the fastest once warm: {ms(node.hilite.warm)}, against {ms(node.starry.warm)} for starry-night and {ms(node.onig.warm)} for Shiki with Oniguruma.
-- It writes the same HTML as Shiki, so themes, CSS and tests written for Shiki carry over.
+- It writes Shiki's HTML under its own class and variable names. Shiki themes work as they are, and CSS written for Shiki works after a rename.
 
 ## Where it is not
 

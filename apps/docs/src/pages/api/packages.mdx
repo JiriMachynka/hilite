@@ -19,7 +19,7 @@ Names in, markup out. It wraps the loader from `@hilite/core` and the renderer f
     ],
     [
       'codeToHtml(code, { lang, theme | themes, ...options })',
-      'HTML string, byte for byte what Shiki writes. Options are those of `renderHtml`, including `transformers`.',
+      'HTML string, byte for byte what Shiki writes apart from the `hilite` class and variable names. Options are those of `renderHtml`, including `transformers`.',
     ],
     ['codeToRendered(code, options)', 'Returns `{ html, css? }`, for `classMode`.'],
     ['codeToAnsi(code, { lang, theme })', 'Truecolor terminal output.'],
