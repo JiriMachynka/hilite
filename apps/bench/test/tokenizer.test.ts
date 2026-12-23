@@ -331,7 +331,7 @@ test('patterns that need emulation behave like Oniguruma', () =>
     'aab 12x SELECT from "q" \'r\' book Éa @user ff\n',
   ))
 
-test('several alternatives with groups and backreferences share one scan', () =>
+test('several alternatives with groups and backreferences keep their own numbers', () =>
   same(
     [
       grammar('combined', [
@@ -442,3 +442,64 @@ test('a capture map picks the group that took part when emulation split one grou
   expect(scopes('bx')).toContainEqual(['b', 'source.mapped m which'])
   expect(scopes('ax')).toContainEqual(['a', 'source.mapped m which'])
 })
+
+test('lines with and without characters past ASCII read the same patterns the same way', () =>
+  same(
+    [
+      grammar('unicode', [
+        { match: '\\p{L}+(?=\\()', name: 'call' },
+        { match: '(?i)[^\\x00-\\x7f]+x', name: 'folded' },
+        { match: '(?i)straSSe|kelvin', name: 'german' },
+        { match: 'q[\\p{Mn}^]', name: 'inner' },
+        { match: '(?i)w[\\x{100}-\\x{ffff}]', name: 'range' },
+        { match: '[^\\p{Mn}^\\s\\w(]+', name: 'other' },
+        { match: '[\\p{Mn}^]', name: 'caret' },
+        { match: '\\P{Alnum}\\x{1F600}?', name: 'mark' },
+        { match: '[[:upper:]]\\d*', name: 'upper' },
+      ]),
+    ],
+    'foo( kx sx ^ STRASSE Kelvin A1 - () qx q^ wk wx\nfoo(é ſx \u212ax ^ stra \u212aelvin A1 😀 - ()\nfoo( kx ^ B2 - ()',
+  ))
+
+test('a character of two units is stepped over whole', () =>
+  same(
+    [
+      grammar('pairs', [
+        { match: '\\x{1F600}', name: 'smile' },
+        { match: '[^a]b', name: 'pair' },
+      ]),
+    ],
+    'a😀b 😁b 😀😀b a😁',
+  ))
+
+test('a leading \\G only matches right where the previous match ended', () =>
+  same(
+    [grammar('start', [{ begin: 'list:', end: '$', name: 'list', patterns: [{ match: '\\G-\\w+', name: 'flag' }] }])],
+    'list:-a -b\nlist: x -y',
+  ))
+
+test('a line start or \\G matches in the middle of a line, whatever comes before it', () =>
+  same(
+    [
+      grammar('either', [
+        { begin: 'list:', end: '$', name: 'list', patterns: [{ match: '(^|\\G)-\\w+', name: 'flag' }] },
+      ]),
+    ],
+    'list:-a -b\nlist: x -y\n-z',
+  ))
+
+test('matched text can close a rule from inside a character class', () =>
+  same([grammar('quoted', [{ begin: 'q(.)', end: '[\\1;]', name: 'string' }])], 'q|abc| x\nq/a;b/c'))
+
+test('of two injections that match at the same place the first one wins', () =>
+  same(
+    [
+      grammar('twice', [{ match: '\\w+', name: 'word' }], {
+        injections: {
+          'L:source.twice': { patterns: [{ match: 'ab', name: 'one' }] },
+          'L:source.twice -string': { patterns: [{ match: 'abc|x', name: 'two' }] },
+        },
+      }),
+    ],
+    'abc x ab',
+  ))

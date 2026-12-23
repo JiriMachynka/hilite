@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { compileLanguage, compileTheme, createRegistry } from '@hilite/compiler'
 import { addLang, createGrammar, createRegistry as createCoreRegistry, decode, tokenize } from '@hilite/core'
+import { createHighlighter } from 'hilite'
 import { createTheme, renderHtml } from '@hilite/render'
 import { grammar } from './helpers.ts'
 
@@ -40,4 +41,24 @@ test('very long lines are not tokenized by default', () => {
   const line = 'a'.repeat(20_000)
   expect(tokenize(evilGrammar, line)[0]).toHaveLength(1)
   expect(tokenize(evilGrammar, line, { maxLineLength: 0 })[0]!.length).toBeGreaterThan(1)
+})
+
+test('nesting that no real code has stops growing, and the lines after it still close what is open', () => {
+  const nested = grammar('nested', [{ begin: '\\{', end: '\\}', name: 'block', patterns: [{ include: '$self' }] }])
+  const registry = createCoreRegistry()
+  const own = createRegistry([{ name: 'nested', grammar: nested, injectTo: [] }])
+  addLang(registry, decode(compileLanguage(own, 'nested').text))
+  const lines = tokenize(createGrammar(registry, 'source.nested')!, `${'{'.repeat(19_000)}\n}}\nx`)
+  const depths = lines.map((line) => Math.max(...line.map((token) => token.scopeIds.length)))
+  expect(depths[0]).toBeGreaterThan(2400)
+  expect(depths[0]).toBeLessThan(2600)
+  expect(depths[2]).toBe(depths[0]! - 2)
+})
+
+// The bicep grammar never closes the rule each decorator opens, so the limit has to leave room for a long file.
+test('a long file whose grammar leaves rules open is highlighted to the end', async () => {
+  const pair = "@description('Name')\nparam name string = 'x'\n"
+  const lines = await createHighlighter().codeToTokens(pair.repeat(1200), 'bicep')
+  const ranges = (line: (typeof lines)[number]) => line.map((token) => [token.start, token.end])
+  expect(ranges(lines[2398]!)).toEqual(ranges(lines[2]!))
 })

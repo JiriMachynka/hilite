@@ -43,6 +43,8 @@ export interface Attrs {
   font: number
   fg: number
   bg: number
+  /** The opening tag of a span in this style, written when first needed. */
+  open?: string
 }
 
 export interface Theme {
@@ -252,7 +254,11 @@ export const resolve = (theme: Theme, ids: number[]): Attrs => {
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!
     let rules = theme.cache.get(name)
-    if (!rules) theme.cache.set(name, (rules = lookup(theme.root, name)))
+    if (!rules) {
+      // Names interpolated from matched text are unbounded, so start over rather than grow forever.
+      if (theme.cache.size >= 4096) theme.cache.clear()
+      theme.cache.set(name, (rules = lookup(theme.root, name)))
+    }
     const rule = rules.find((r) => parentsMatch(names, i - 1, r.parents))!
     const kind = typeOf(name)
     if (kind !== -1) type = kind

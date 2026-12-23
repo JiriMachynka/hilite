@@ -37,3 +37,25 @@ test('codeToAnsi and unknown names', async () => {
   await expect(hilite.codeToHtml('x', { lang: 'nope', theme: 'github-dark' })).rejects.toThrow('unknown language')
   await expect(hilite.codeToHtml('x', { lang: 'python', theme: 'nope' })).rejects.toThrow('unknown theme')
 })
+
+test('an unknown language and theme together leave no unhandled rejection', async () => {
+  const stray: unknown[] = []
+  const note = (reason: unknown) => void stray.push(reason)
+  process.on('unhandledRejection', note)
+  await expect(hilite.codeToHtml('x', { lang: 'nope', theme: 'nope' })).rejects.toThrow('unknown')
+  await new Promise((done) => setTimeout(done, 20))
+  process.off('unhandledRejection', note)
+  expect(stray).toEqual([])
+})
+
+test('a theme whose import failed is fetched again on the next call', async () => {
+  let calls = 0
+  const flaky = createHighlighter({
+    langs,
+    deps,
+    aliases,
+    themes: { dark: () => (calls++ ? themes['github-dark']!() : Promise.reject(new Error('offline'))) },
+  })
+  await expect(flaky.codeToHtml('x', { lang: 'python', theme: 'dark' })).rejects.toThrow('offline')
+  expect(await flaky.codeToHtml('x', { lang: 'python', theme: 'dark' })).toContain('github-dark')
+})

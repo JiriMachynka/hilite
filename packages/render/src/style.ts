@@ -8,6 +8,7 @@ export interface Styled {
   offset: number
   color: string
   font: number
+  attrs: Attrs
 }
 
 const lower = (color: string) => color.toLowerCase()
@@ -29,7 +30,7 @@ export const styleLine = (theme: Theme, line: string, tokens: Token[]): Styled[]
     const content = line.slice(token.start, token.end)
     const previous = out[out.length - 1]
     if (previous && last && same(last, attrs)) previous.content += content
-    else out.push({ content, offset: token.start, color: colorOf(theme, attrs.fg), font: attrs.font })
+    else out.push({ content, offset: token.start, color: colorOf(theme, attrs.fg), font: attrs.font, attrs })
     last = attrs
   }
   return out

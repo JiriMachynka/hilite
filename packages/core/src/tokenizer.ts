@@ -1,7 +1,7 @@
-import { Kind, Mode, RULE_STRIDE, Slot } from './format.ts'
+import { Chars, Kind, KINDS, Mode, RULE_STRIDE, Slot } from './format.ts'
 import type { Conv, Lang, Regex } from './format.ts'
 import { parseSelector } from './selector.ts'
-import { emptyScope, pushScope, scopeNames } from './scopes.ts'
+import { emptyScope, pushScope, scopeName } from './scopes.ts'
 import type { Scope } from './scopes.ts'
 
 export interface Token {
@@ -35,8 +35,11 @@ export interface Rule {
   applyEndPatternLast: boolean
   caps?: (CapRule | null)[]
   caps2?: (CapRule | null)[]
-  leaves?: Rule[]
-  scanners: Map<string, Scanner>
+  /** Child patterns and the end or while pattern, by which of `\A` and `\G` may match. */
+  bulks: Bulk[]
+  edges: Alt[]
+  /** Edges with begin-capture text filled in, by that text. */
+  filled?: Map<string, Alt[]>
 }
 
 /** What one capture group does: scope names and, optionally, a rule to run over the captured text. */
@@ -56,7 +59,8 @@ export interface Frame {
   enterPos: number
   anchorPos: number
   capturedEOL: boolean
-  /** Begin-capture text substituted into the end/while pattern. */
+  /** End or while patterns, by the same anchors as `Rule.edges`; the frame's own when begin-capture text goes into them. */
+  edges: Alt[]
   endValues: string[] | null
   nameScopes: Scope
   contentScopes: Scope
@@ -73,37 +77,46 @@ export interface Grammar {
   /** Set once the root language is linked; `$base` rules read it lazily. */
   root: Rule | null
   injections: Injection[]
+  /** The injections that apply in a scope. */
+  active: WeakMap<Scope, Injection[]>
   linked: Map<string, Linked>
   bulks: Map<string, Bulk>
+  regexes: Map<Conv, Compiled>
 }
 
 // Capture indices are flat [start0, end0, start1, end1, ...] with -1 for groups that did not take part.
 type Indices = number[]
 
-const END = 1
-const WHILE = 2
+/**
+ * A pattern's regexes, compiled when first needed and shared by every rule that uses it. Bit 0 asks for the position of
+ * each group, which costs more, and bit 1 is for lines that are all ASCII.
+ */
+type Compiled = (RegExp | undefined)[]
 
 interface Alt {
-  index: number
+  /** Null for an end or while pattern. */
   rule: Rule | null
-  /** 0 begin/match, END, WHILE */
-  role: number
   conv: Conv
   captures: boolean
-  exact?: RegExp
-  search?: RegExp
+  regexes: Compiled
 }
 
-/** Alternatives tried together. Rules with the same child patterns share one, whatever their end pattern is. */
+/** The child patterns of a rule. Rules with the same children share one. */
 interface Bulk {
-  fast: Alt[]
-  slow: Alt[]
-  offsets: number[]
-  combined: RegExp | null
+  alts: Alt[]
+  /** The patterns that can start with a kind of character, then those that can also follow another, filled in as they turn up. */
+  starting: (Start | undefined)[]
 }
 
-/** Bulks in priority order: an end pattern before the children, or after them with applyEndPatternLast. */
-type Scanner = Bulk[]
+interface Start {
+  alts: Alt[]
+  after: (Alt[] | undefined)[]
+}
+
+interface Hit {
+  alt: Alt
+  indices: Indices
+}
 
 export const createRegistry = (): Registry => ({ langs: new Map() })
 
@@ -151,7 +164,8 @@ const ruleAt = (linked: Linked, id: number): Rule | undefined => {
     regex: slot(Slot.Regex) ? lang.regexes[slot(Slot.Regex)]! : null,
     regex2: slot(Slot.Regex2) ? lang.regexes[slot(Slot.Regex2)]! : null,
     applyEndPatternLast: Boolean(slot(Slot.Patterns) & 1),
-    scanners: new Map(),
+    bulks: [],
+    edges: [],
   })
 }
 
@@ -190,24 +204,21 @@ const collect = (rule: Rule, out: Rule[], seen: Set<Rule>) => {
 }
 
 const leavesOf = (owner: Rule) => {
-  if (!owner.leaves) {
-    const out: Rule[] = []
-    const seen = new Set<Rule>()
-    if (owner.kind === Kind.Match) out.push(owner)
-    else
-      for (const id of owner.linked.lang.lists[slotOf(owner, Slot.Patterns) >> 1]!) {
-        const child = ruleAt(owner.linked, id)
-        if (child) collect(child, out, seen)
-      }
-    owner.leaves = out
+  if (owner.kind === Kind.Match) return [owner]
+  const out: Rule[] = []
+  const seen = new Set<Rule>()
+  for (const id of owner.linked.lang.lists[slotOf(owner, Slot.Patterns) >> 1]!) {
+    const child = ruleAt(owner.linked, id)
+    if (child) collect(child, out, seen)
   }
-  return owner.leaves
+  return out
 }
 
 const hasEntries = (table: (CapRule | null)[]) => table.some(Boolean)
 
-const convOf = (regex: Regex, linked: Linked, allowA: boolean, allowG: boolean) =>
-  linked.lang.convs[regex.conv.length === 1 ? regex.conv[0]! : regex.conv[(allowG ? 2 : 0) + (allowA ? 1 : 0)]!]!
+/** `anchors` is `allowA | allowG << 1`: whether `\A` and `\G` can match at this position. */
+const convOf = (regex: Regex, linked: Linked, anchors: number) =>
+  linked.lang.convs[regex.conv.length === 1 ? regex.conv[0]! : regex.conv[anchors]!]!
 
 const escapeText = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&').replace(/-/g, '\\x2d')
 
@@ -215,33 +226,6 @@ const fill = (conv: Conv, values: string[]): Conv => ({
   ...conv,
   src: conv.src.replace(/[\uE000-\uE0FF]/g, (ch) => escapeText(values[ch.charCodeAt(0) - 0xe000] ?? '')),
 })
-
-const shiftRefs = (src: string, offset: number) =>
-  src.replace(/\\(?:([1-9]\d*)|[^])/g, (all, n: string | undefined) => (n ? `(?:\\${Number(n) + offset})` : all))
-
-// Only plain searching `u` alternatives can share the combined regex, which runs with `gu` alone.
-const combinable = (conv: Conv) => conv.mode === Mode.Search && !conv.set && !conv.fold
-
-const buildBulk = (alts: Alt[]): Bulk => {
-  const live = alts.filter((alt) => alt.conv.src !== '(?!)')
-  // A lone alternative gains nothing from a combined regex, and its own regex already reports groups.
-  const lone = live.length === 1
-  const fast = lone ? [] : live.filter((alt) => combinable(alt.conv))
-  const offsets: number[] = []
-  let source = ''
-  let group = 1
-  for (const alt of fast) {
-    offsets.push(group)
-    source += `${source ? '|' : ''}(${alt.conv.refs ? shiftRefs(alt.conv.src, group) : alt.conv.src})`
-    group += 1 + alt.conv.groups
-  }
-  return {
-    fast,
-    slow: lone ? live : live.filter((alt) => !combinable(alt.conv)),
-    offsets,
-    combined: source ? new RegExp(source, 'gu') : null,
-  }
-}
 
 const toIndices = (found: RegExpIndicesArray, conv: Conv, shift: number): Indices => {
   const out: Indices = []
@@ -261,74 +245,146 @@ const toIndices = (found: RegExpIndicesArray, conv: Conv, shift: number): Indice
   return out
 }
 
-interface Hit {
-  alt: Alt
-  indices: Indices
+const altOf = (grammar: Grammar, rule: Rule | null, conv: Conv, captures: boolean): Alt => {
+  let regexes = grammar.regexes.get(conv)
+  if (!regexes) grammar.regexes.set(conv, (regexes = []))
+  return { rule, conv, captures, regexes }
 }
 
-const flagsOf = (conv: Conv) => `${conv.fold ? 'i' : ''}${conv.set ? 'v' : 'u'}`
+const asciiText = String.fromCharCode(...Array(128).keys())
+const asciiParts = new Map<string, string>()
 
-/** Run one alternative on its own, either anchored at `start` or searching forward from it. */
-const runAlt = (alt: Alt, text: string, start: number, search: boolean): Indices | null => {
-  const { conv } = alt
-  if (conv.mode === Mode.Clip) {
-    alt.search ??= new RegExp(conv.src, `dg${flagsOf(conv)}`)
-    alt.search.lastIndex = 0
-    const found = alt.search.exec(text.slice(start))
-    return found ? toIndices(found.indices!, conv, start) : null
+/** The ASCII characters of a property such as `\p{Alpha}`, written as ranges for use inside a class. */
+const asciiPart = (property: string, flags: string) => {
+  const key = flags + property
+  let ranges = asciiParts.get(key)
+  if (ranges === undefined) {
+    const code = (ch: string) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`
+    const runs = asciiText.match(new RegExp(`${property}+`, `g${flags}`))
+    // With none, a character the line cannot contain keeps the class from becoming empty.
+    ranges = runs ? runs.map((run) => `${code(run[0]!)}-${code(run[run.length - 1]!)}`).join('') : '\\x80'
+    asciiParts.set(key, ranges)
   }
-  const re = search
-    ? (alt.search ??= new RegExp(conv.src, `dg${flagsOf(conv)}`))
-    : (alt.exact ??= new RegExp(conv.src, `dy${flagsOf(conv)}`))
-  re.lastIndex = start
+  return ranges
+}
+
+// These mean something else without the `u` flag, or can match ASCII letters only through its case folding.
+const needsUnicode = /\\u\{|[\ud800-\udfff]/
+const foldsUnicode = /[^\0-\x7f]|\\u|\\x[89a-f]/i
+
+/** Unicode classes take most of the time to compile a pattern, and on an ASCII line their ASCII part says the same. */
+const compile = ({ src, fold, set }: Conv, flags: string, ascii: boolean) => {
+  const unicode = `${fold ? 'i' : ''}${set ? 'v' : 'u'}`
+  if (!ascii || set || (fold ? foldsUnicode : needsUnicode).test(src)) return new RegExp(src, flags + unicode)
+  let inClass = false
+  const short = src.replace(/\\[pP]\{[^}]*\}|\\[^]|[[\]]/g, (part) => {
+    if (part.length > 2) return inClass ? asciiPart(part, unicode) : `[${asciiPart(part, unicode)}]`
+    if (part.length === 1) inClass = part === '[' || (inClass && part !== ']')
+    return part
+  })
+  return new RegExp(short, fold ? `${flags}i` : flags)
+}
+
+/** Runs a pattern at exactly `at`. `from` is where the search began, which is what `\G` refers to. */
+const runAt = ({ conv, captures, regexes }: Alt, line: Line, at: number, from: number): Indices | null => {
+  let { text } = line
+  let shift = 0
+  if (conv.mode !== Mode.Search) {
+    if (conv.mode === Mode.Clip) {
+      text = text.slice(from)
+      at -= from
+      shift = from
+    } else if (at !== from) return null
+  }
+  const kind = captures ? 1 : 0
+  // The full version works on any line, so an ASCII line uses it when it is there already.
+  const re = (regexes[line.ascii ? kind + 2 : kind] ??=
+    (line.ascii && regexes[kind]) || compile(conv, captures ? 'dy' : 'y', line.ascii))
+  re.lastIndex = at
+  if (!captures) return re.test(text) ? [at + shift, re.lastIndex + shift] : null
   const found = re.exec(text)
-  return found ? toIndices(found.indices!, conv, 0) : null
+  return found && toIndices(found.indices!, conv, shift)
 }
 
-const scanBulk = (bulk: Bulk, text: string, pos: number): Hit | null => {
-  let best: Alt | null = null
-  let bestIndices: Indices | null = null
-  if (bulk.combined) {
-    const re = bulk.combined
-    re.lastIndex = pos
-    const found = re.exec(text)
-    if (found) {
-      const { offsets, fast } = bulk
-      let k = 0
-      while (found[offsets[k]!] === undefined) k++
-      best = fast[k]!
-      bestIndices = [found.index, found.index + found[0].length]
+const none: Alt[] = []
+
+interface Line {
+  text: string
+  /** The kind of every character, shifted by one so both edges of the text have a place. */
+  kinds: Uint8Array
+  /** Where each kind comes last, to rule out patterns that need one further on. */
+  last: Int32Array
+  ascii: boolean
+}
+
+const lineOf = (text: string): Line => {
+  const kinds = new Uint8Array(text.length + 2)
+  const last = new Int32Array(Chars.Count).fill(-1)
+  kinds[0] = kinds[text.length + 1] = Chars.Edge
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at)
+    const kind = code < 128 ? KINDS[code]! : Chars.Other
+    kinds[at + 1] = kind
+    last[kind] = at
+  }
+  return { text, kinds, last, ascii: last[Chars.Other] === -1 }
+}
+
+const isStillAhead = ({ later }: Conv, { last }: Line, at: number) => {
+  for (let i = 0; i < later.length; i++) if (last[later[i]!]! >= at) return true
+  return later.length === 0
+}
+
+const startsAt = (bulk: Bulk, previous: number, kind: number) => {
+  const start = (bulk.starting[kind] ??= { alts: bulk.alts.filter((alt) => alt.conv.first[kind]), after: [] })
+  return (start.after[previous] ??= start.alts.filter((alt) => alt.conv.before[previous]))
+}
+
+/**
+ * The earliest match from `from` up to `limit`, and the first listed pattern among equals. Nearly every pattern can be
+ * ruled out by the characters around a position, so few regexes run at all.
+ */
+const scan = (
+  bulk: Bulk | null,
+  edge: Alt | null,
+  edgeLast: boolean,
+  line: Line,
+  from: number,
+  limit: number,
+): Hit | null => {
+  const { kinds } = line
+  let previous = kinds[from]!
+  for (let at = from; at <= limit; at++) {
+    const kind = kinds[at + 1]!
+    const alts = bulk ? startsAt(bulk, previous, kind) : none
+    const count = alts.length
+    const edgeFits =
+      edge !== null &&
+      edge.conv.first[kind] === 1 &&
+      edge.conv.before[previous] === 1 &&
+      isStillAhead(edge.conv, line, at)
+    if (count > 0 || edgeFits) {
+      const edgeAt = edgeFits ? (edgeLast ? count : 0) : -1
+      for (let i = 0; i <= count; i++) {
+        if (i === edgeAt) {
+          const indices = runAt(edge!, line, at, from)
+          if (indices) return { alt: edge!, indices }
+        }
+        if (i === count) break
+        const alt = alts[i]!
+        if (!isStillAhead(alt.conv, line, at)) continue
+        const indices = runAt(alt, line, at, from)
+        if (indices) return { alt, indices }
+      }
     }
+    previous = kind
   }
-  for (const alt of bulk.slow) {
-    if (best && bestIndices![0] === pos && alt.index > best.index) continue
-    const indices = runAlt(alt, text, pos, alt.conv.mode === Mode.Search)
-    if (!indices) continue
-    if (!best || indices[0]! < bestIndices![0]! || (indices[0] === bestIndices![0] && alt.index < best.index)) {
-      best = alt
-      bestIndices = indices
-    }
-  }
-  if (!best) return null
-  // The combined regex only reports the overall span; groups cost a second, anchored run of the winner.
-  if (best.captures && combinable(best.conv)) bestIndices = runAlt(best, text, bestIndices![0]!, false)!
-  return { alt: best, indices: bestIndices! }
+  return null
 }
 
-const scan = (scanner: Scanner, text: string, pos: number): Hit | null => {
-  let best: Hit | null = null
-  for (const bulk of scanner) {
-    const hit = scanBulk(bulk, text, pos)
-    if (!hit) continue
-    // Parts are in priority order, so only a strictly earlier start beats what we have.
-    if (!best || hit.indices[0]! < best.indices[0]!) best = hit
-    if (best.indices[0] === pos) break
-  }
-  return best
-}
-
-const bulkFor = (grammar: Grammar, leaves: Rule[], allowA: boolean, allowG: boolean) => {
-  const key = `${allowA ? 1 : 0}${allowG ? 1 : 0}${leaves.map((leaf) => `${leaf.linked.lang.scope}:${leaf.id}`).join()}`
+const bulkFor = (grammar: Grammar, owner: Rule, anchors: number) => {
+  const leaves = leavesOf(owner)
+  const key = `${anchors}${leaves.map((leaf) => `${leaf.linked.lang.scope}:${leaf.id}`).join()}`
   let bulk = grammar.bulks.get(key)
   if (!bulk) {
     const alts: Alt[] = []
@@ -336,38 +392,35 @@ const bulkFor = (grammar: Grammar, leaves: Rule[], allowA: boolean, allowG: bool
       if (!leaf.regex) continue
       leaf.caps ??= captureTable(leaf, Slot.Caps)
       const captures = hasEntries(leaf.caps) || leaf.nameDynamic || leaf.contentDynamic || Boolean(leaf.regex2?.refs)
-      alts.push({
-        index: alts.length,
-        rule: leaf,
-        role: 0,
-        conv: convOf(leaf.regex, leaf.linked, allowA, allowG),
-        captures,
-      })
+      alts.push(altOf(grammar, leaf, convOf(leaf.regex, leaf.linked, anchors), captures))
     }
-    grammar.bulks.set(key, (bulk = buildBulk(alts)))
+    grammar.bulks.set(key, (bulk = { alts, starting: [] }))
   }
   return bulk
 }
 
-const scannerFor = (owner: Rule, values: string[] | null, allowA: boolean, allowG: boolean, role: number) => {
-  const key = `${role}${allowA ? 1 : 0}${allowG ? 1 : 0}${values ? values.join('\0') : ''}`
-  let scanner = owner.scanners.get(key)
-  if (scanner) return scanner
-  const edge = (regexRole: number, table: Slot.Caps2) => {
-    owner.caps2 ??= captureTable(owner, table)
-    let conv = convOf(owner.regex2!, owner.linked, allowA, allowG)
-    if (owner.regex2!.refs && values) conv = fill(conv, values)
-    return buildBulk([{ index: 0, rule: null, role: regexRole, conv, captures: hasEntries(owner.caps2) }])
+const edgeFor = (grammar: Grammar, rule: Rule, edges: Alt[], values: string[] | null, anchors: number) => {
+  const known = edges[anchors]
+  if (known) return known
+  rule.caps2 ??= captureTable(rule, Slot.Caps2)
+  const conv = convOf(rule.regex2!, rule.linked, anchors)
+  const captures = hasEntries(rule.caps2)
+  // A filled pattern keeps its regexes to itself: in the grammar's map they would outlive `filledEdges` clearing them.
+  return (edges[anchors] = values
+    ? { rule: null, conv: fill(conv, values), captures, regexes: [] }
+    : altOf(grammar, null, conv, captures))
+}
+
+const filledEdges = (rule: Rule, values: string[]) => {
+  const filled = (rule.filled ??= new Map())
+  const key = values.join('\0')
+  let edges = filled.get(key)
+  if (!edges) {
+    // The captured text is unbounded, so start over rather than grow forever.
+    if (filled.size >= 64) filled.clear()
+    filled.set(key, (edges = []))
   }
-  if (role === WHILE) scanner = [edge(WHILE, Slot.Caps2)]
-  else {
-    const children = bulkFor(owner.linked.grammar, leavesOf(owner), allowA, allowG)
-    const end = owner.kind === Kind.BeginEnd ? edge(END, Slot.Caps2) : null
-    scanner = !end ? [children] : owner.applyEndPatternLast ? [children, end] : [end, children]
-  }
-  if (owner.scanners.size > 64) owner.scanners.clear()
-  owner.scanners.set(key, scanner)
-  return scanner
+  return edges
 }
 
 const interpolate = (template: string, text: string, indices: Indices) =>
@@ -393,21 +446,33 @@ const frame = (
   enterPos: number,
   anchorPos: number,
   capturedEOL: boolean,
-  endValues: string[] | null,
   nameScopes: Scope,
   contentScopes: Scope,
-): Frame => ({ parent, rule, enterPos, anchorPos, capturedEOL, endValues, nameScopes, contentScopes })
+): Frame => ({
+  parent,
+  rule,
+  enterPos,
+  anchorPos,
+  capturedEOL,
+  edges: rule.edges,
+  endValues: null,
+  nameScopes,
+  contentScopes,
+})
 
 const withContent = (f: Frame, contentScopes: Scope): Frame =>
-  f.contentScopes === contentScopes
-    ? f
-    : frame(f.parent, f.rule, f.enterPos, f.anchorPos, f.capturedEOL, f.endValues, f.nameScopes, contentScopes)
+  f.contentScopes === contentScopes ? f : { ...f, contentScopes }
 
 const hasSameRuleAs = (f: Frame, other: Frame) => {
   for (let el: Frame | null = f; el && el.enterPos === other.enterPos; el = el.parent)
     if (el.rule === other.rule) return true
   return false
 }
+
+// Every scope stack lists all of its scopes, so memory grows with the square of this. Code does not nest anywhere near
+// this deep; a line of 20,000 opening braces does, and would use up the heap before the time limit. It counts scopes
+// rather than open rules, since a few grammars leave rules open for the rest of the file.
+const MAX_SCOPES = 2500
 
 interface LineTokens {
   list: Token[]
@@ -449,16 +514,24 @@ const handleCaptures = (
 
     const retokenize = retokenizeOf(capture)
     if (retokenize) {
-      const nameScopes = pushScope(stack.contentScopes, nameOf(capture.name, capture.nameDynamic, text, indices))
-      const contentScopes = pushScope(nameScopes, nameOf(capture.contentName, capture.contentDynamic, text, indices))
-      const clone = frame(stack, retokenize, start, -1, false, null, nameScopes, contentScopes)
+      const nameScopes = pushScope(
+        stack.contentScopes,
+        nameOf(capture.name, capture.nameDynamic, text, indices),
+        capture.nameDynamic,
+      )
+      const contentScopes = pushScope(
+        nameScopes,
+        nameOf(capture.contentName, capture.contentDynamic, text, indices),
+        capture.contentDynamic,
+      )
+      const clone = frame(stack, retokenize, start, -1, false, nameScopes, contentScopes)
       tokenizeString(grammar, text.slice(0, end), isFirstLine && start === 0, start, clone, out, false, 0)
       continue
     }
     const name = nameOf(capture.name, capture.nameDynamic, text, indices)
     if (name !== null) {
       const base = local.length > 0 ? local[local.length - 1]!.scopes : stack.contentScopes
-      local.push({ scopes: pushScope(base, name), end })
+      local.push({ scopes: pushScope(base, name, capture.nameDynamic), end })
     }
   }
   while (local.length > 0) {
@@ -467,80 +540,70 @@ const handleCaptures = (
   }
 }
 
-const matchRule = (grammar: Grammar, text: string, isFirstLine: boolean, pos: number, stack: Frame, anchor: number) => {
+/** The next match among the children of the current rule, its end pattern, and the injections that apply here. */
+const matchNext = (grammar: Grammar, line: Line, isFirstLine: boolean, pos: number, stack: Frame, anchor: number) => {
   const { rule } = stack
-  return scan(scannerFor(rule, stack.endValues, isFirstLine, pos === anchor, 0), text, pos)
-}
-
-const matchInjections = (
-  grammar: Grammar,
-  text: string,
-  isFirstLine: boolean,
-  pos: number,
-  stack: Frame,
-  anchor: number,
-) => {
-  let bestStart = Infinity
-  let best: Hit | null = null
-  let bestPriority = 0
-  const scopes = scopeNames(stack.contentScopes)
-  for (const injection of grammar.injections) {
-    if (!injection.matches(scopes)) continue
-    const hit = scan(scannerFor(injection.rule, null, isFirstLine, pos === anchor, 0), text, pos)
-    if (!hit) continue
-    const start = hit.indices[0]!
-    if (start >= bestStart) continue
-    bestStart = start
-    best = hit
-    bestPriority = injection.priority
-    if (start === pos) break
+  const anchors = (isFirstLine ? 1 : 0) + (pos === anchor ? 2 : 0)
+  const find = (owner: Rule, edges: Alt[], values: string[] | null, until: number): Hit | null =>
+    scan(
+      (owner.bulks[anchors] ??= bulkFor(grammar, owner, anchors)),
+      owner.kind === Kind.BeginEnd ? edgeFor(grammar, owner, edges, values, anchors) : null,
+      owner.applyEndPatternLast,
+      line,
+      pos,
+      until,
+    )
+  let best = find(rule, stack.edges, stack.endValues, line.text.length)
+  if (grammar.injections.length === 0) return best
+  let active = grammar.active.get(stack.contentScopes)
+  if (!active) {
+    const scopes = stack.contentScopes.ids.map(scopeName)
+    grammar.active.set(
+      stack.contentScopes,
+      (active = grammar.injections.filter((injection) => injection.matches(scopes))),
+    )
   }
-  return best ? { hit: best, priorityMatch: bestPriority === -1 } : null
-}
-
-const matchRuleOrInjections = (
-  grammar: Grammar,
-  text: string,
-  isFirstLine: boolean,
-  pos: number,
-  stack: Frame,
-  anchor: number,
-) => {
-  const result = matchRule(grammar, text, isFirstLine, pos, stack, anchor)
-  if (grammar.injections.length === 0) return result
-  const injected = matchInjections(grammar, text, isFirstLine, pos, stack, anchor)
-  if (!injected) return result
-  if (!result) return injected.hit
-  const injectedStart = injected.hit.indices[0]!
-  const resultStart = result.indices[0]!
-  return injectedStart < resultStart || (injected.priorityMatch && injectedStart === resultStart)
-    ? injected.hit
-    : result
+  // An injection has to start before what was found so far; `L:` ones also win a tie with the rule itself.
+  const own = best ? best.indices[0]! : Infinity
+  let limit = own
+  for (const { rule: injected, priority } of active) {
+    const hit = find(injected, injected.edges, null, Math.min(limit, priority === -1 ? own : own - 1, line.text.length))
+    if (!hit) continue
+    best = hit
+    limit = hit.indices[0]! - 1
+  }
+  return best
 }
 
 const checkWhileConditions = (
   grammar: Grammar,
-  text: string,
+  line: Line,
   isFirstLine: boolean,
   pos: number,
   stack: Frame,
   out: LineTokens,
 ) => {
+  const { text } = line
   let anchor = stack.capturedEOL ? 0 : -1
   const whiles: Frame[] = []
   for (let node: Frame | null = stack; node; node = node.parent)
     if (node.rule.kind === Kind.BeginWhile) whiles.push(node)
   for (let node = whiles.pop(); node; node = whiles.pop()) {
-    const scanner = scannerFor(node.rule, node.endValues, isFirstLine, pos === anchor, WHILE)
-    const hit = scan(scanner, text, pos)
+    const edge = edgeFor(
+      grammar,
+      node.rule,
+      node.edges,
+      node.endValues,
+      (isFirstLine ? 1 : 0) + (pos === anchor ? 2 : 0),
+    )
+    const hit = scan(null, edge, false, line, pos, line.text.length)
     if (!hit) {
       stack = node.parent!
       break
     }
     const { indices } = hit
     produce(out, node.contentScopes, indices[0]!)
-    node.rule.caps2 ??= captureTable(node.rule, Slot.Caps2)
-    handleCaptures(grammar, text, isFirstLine, node, out, node.rule.caps2, indices)
+    if (edge.captures) handleCaptures(grammar, text, isFirstLine, node, out, node.rule.caps2!, indices)
     produce(out, node.contentScopes, indices[1]!)
     anchor = indices[1]!
     if (indices[1]! > pos) {
@@ -562,9 +625,10 @@ const tokenizeString = (
   deadline: number,
 ) => {
   const lineLength = text.length
+  const line = lineOf(text)
   let anchor = -1
   if (checkWhile) {
-    const checked = checkWhileConditions(grammar, text, isFirstLine, pos, stack, out)
+    const checked = checkWhileConditions(grammar, line, isFirstLine, pos, stack, out)
     stack = checked.stack
     pos = checked.pos
     isFirstLine = checked.isFirstLine
@@ -577,7 +641,7 @@ const tokenizeString = (
       produce(out, stack.contentScopes, lineLength)
       return stack
     }
-    const hit = matchRuleOrInjections(grammar, text, isFirstLine, pos, stack, anchor)
+    const hit = matchNext(grammar, line, isFirstLine, pos, stack, anchor)
     if (!hit) {
       produce(out, stack.contentScopes, lineLength)
       return stack
@@ -587,12 +651,12 @@ const tokenizeString = (
     const matchEnd = indices[1]!
     const advanced = matchEnd > pos
 
-    if (alt.role === END) {
+    if (!alt.rule) {
       const popped = stack.rule
       produce(out, stack.contentScopes, matchStart)
       stack = withContent(stack, stack.nameScopes)
       popped.caps2 ??= captureTable(popped, Slot.Caps2)
-      handleCaptures(grammar, text, isFirstLine, stack, out, popped.caps2, indices)
+      if (alt.captures) handleCaptures(grammar, text, isFirstLine, stack, out, popped.caps2, indices)
       produce(out, stack.contentScopes, matchEnd)
       const old = stack
       stack = stack.parent!
@@ -604,14 +668,21 @@ const tokenizeString = (
         return stack
       }
     } else {
-      const rule = alt.rule!
+      const { rule } = alt
+      if (stack.contentScopes.ids.length >= MAX_SCOPES && rule.kind !== Kind.Match) {
+        produce(out, stack.contentScopes, lineLength)
+        return stack
+      }
       produce(out, stack.contentScopes, matchStart)
       const before = stack
-      const nameScopes = pushScope(stack.contentScopes, nameOf(rule.name, rule.nameDynamic, text, indices))
-      stack = frame(stack, rule, pos, anchor, matchEnd === lineLength, null, nameScopes, nameScopes)
+      const nameScopes = pushScope(
+        stack.contentScopes,
+        nameOf(rule.name, rule.nameDynamic, text, indices),
+        rule.nameDynamic,
+      )
+      stack = frame(stack, rule, pos, anchor, matchEnd === lineLength, nameScopes, nameScopes)
       if (rule.kind === Kind.Match) {
-        rule.caps ??= captureTable(rule, Slot.Caps)
-        handleCaptures(grammar, text, isFirstLine, stack, out, rule.caps, indices)
+        if (alt.captures) handleCaptures(grammar, text, isFirstLine, stack, out, rule.caps!, indices)
         produce(out, stack.contentScopes, matchEnd)
         stack = stack.parent!
         if (!advanced) {
@@ -620,17 +691,22 @@ const tokenizeString = (
           return stack
         }
       } else {
-        rule.caps ??= captureTable(rule, Slot.Caps)
-        handleCaptures(grammar, text, isFirstLine, stack, out, rule.caps, indices)
+        if (alt.captures) handleCaptures(grammar, text, isFirstLine, stack, out, rule.caps!, indices)
         produce(out, stack.contentScopes, matchEnd)
         anchor = matchEnd
-        const contentScopes = pushScope(nameScopes, nameOf(rule.contentName, rule.contentDynamic, text, indices))
+        const contentScopes = pushScope(
+          nameScopes,
+          nameOf(rule.contentName, rule.contentDynamic, text, indices),
+          rule.contentDynamic,
+        )
         stack = withContent(stack, contentScopes)
         if (rule.regex2?.refs) {
           const count = indices.length >> 1
-          stack.endValues = Array.from({ length: count }, (_, n) =>
+          const values = Array.from({ length: count }, (_, n) =>
             indices[2 * n]! < 0 ? '' : text.slice(indices[2 * n], indices[2 * n + 1]),
           )
+          stack.endValues = values
+          stack.edges = filledEdges(rule, values)
         }
         if (!advanced && hasSameRuleAs(before, stack)) {
           stack = stack.parent!
@@ -653,8 +729,40 @@ const reset = (stack: Frame) => {
   }
 }
 
+// V8 compiles regexes to machine code in a code space of a few hundred MB that a larger heap does not enlarge, and one
+// grammar can take 40 MB of it. So only the grammars tokenized most recently keep their regexes; the rest rebuild them.
+const WARM_GRAMMARS = 8
+const warm: Grammar[] = []
+
+const touch = (grammar: Grammar) => {
+  if (warm[warm.length - 1] === grammar) return
+  const at = warm.indexOf(grammar)
+  if (at !== -1) warm.splice(at, 1)
+  else if (warm.length === WARM_GRAMMARS) {
+    const cold = warm.shift()!
+    cold.bulks.clear()
+    cold.regexes.clear()
+    for (const linked of cold.linked.values())
+      for (const rule of linked.rules) {
+        if (!rule) continue
+        rule.bulks = []
+        rule.edges = []
+        rule.filled = undefined
+      }
+  }
+  warm.push(grammar)
+}
+
 export const createGrammar = (registry: Registry, scope: string): Grammar | undefined => {
-  const grammar: Grammar = { registry, root: null, linked: new Map(), bulks: new Map(), injections: [] }
+  const grammar: Grammar = {
+    registry,
+    root: null,
+    linked: new Map(),
+    bulks: new Map(),
+    regexes: new Map(),
+    injections: [],
+    active: new WeakMap(),
+  }
   const linked = linkOf(grammar, scope)
   const root = linked && ruleAt(linked, linked.lang.exports['']!)
   if (!linked || !root) return undefined
@@ -683,12 +791,13 @@ export interface LineResult {
 
 /** `timeLimit` is in milliseconds for this one line; once it passes, the rest of the line is left with the scopes reached so far. 0 turns it off. It is only checked between regex matches, so one catastrophically backtracking match is not interrupted: run untrusted input in a worker. */
 export const tokenizeLine = (grammar: Grammar, line: string, previous: Frame | null, timeLimit = 500): LineResult => {
+  touch(grammar)
   let stack = previous
   const isFirstLine = !previous
   if (stack) reset(stack)
   else {
     const scope = pushScope(emptyScope, grammar.root!.name)
-    stack = frame(null, grammar.root!, -1, -1, false, null, scope, scope)
+    stack = frame(null, grammar.root!, -1, -1, false, scope, scope)
   }
   const text = `${line}\n`
   const out: LineTokens = { list: [], last: 0 }

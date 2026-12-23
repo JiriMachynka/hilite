@@ -3,6 +3,7 @@ import type { Conv, Regex } from '@hilite/core/format'
 import { toRegExpDetails } from 'oniguruma-to-es'
 import { hasAnchor, resolveAnchors, rewriteEndOfString } from './anchors.ts'
 import { convertOptions } from './convert.ts'
+import { entryOf } from './entry.ts'
 
 const refMarker = 0xe000
 const backReference = /\\(\d+)/g
@@ -75,23 +76,23 @@ const detailsOf = (source: string) => {
 // The converter writes every backreference by number, so names can go.
 const groupName = /(?<!\\)((?:\\\\)*)\(\?<[A-Za-z_$][\w$]*>/g
 
-const toConv = (source: string): Conv => {
+/** A pattern before the characters it can start with are worked out, which only its final spelling needs. */
+type Draft = Omit<Conv, 'before' | 'first' | 'later'>
+
+const toDraft = (source: string): Draft => {
   const details = detailsOf(source)
   const pattern = details.pattern.replace(groupName, '$1(')
   const sticky = details.flags.includes('y')
   const clip = details.options?.strategy === 'clip_search'
   const hidden = details.options?.hiddenCaptures ?? []
   const transfers = details.options?.transfers ?? []
-  const groups = countGroups(pattern)
   // The ES2024 target hoists a whole-pattern `(?i)` into the `i` flag instead of spelling it out.
   const fold = details.flags.includes('i')
-  const conv: Conv = {
+  const conv: Draft = {
     src: pattern,
     mode: clip ? Mode.Clip : sticky ? Mode.Sticky : Mode.Search,
     set: needsSet(pattern, fold),
     fold,
-    groups,
-    refs: /\\[1-9]/.test(pattern.replace(/\\\\/g, '')),
   }
   // `u` is much cheaper to compile than `v`, so keep the `u` spelling whenever it is equivalent.
   const narrow = narrowEscapes(conv.src)
@@ -102,6 +103,7 @@ const toConv = (source: string): Conv => {
   if (hidden.length || transfers.length) {
     const out: number[][] = []
     const slot = new Map<number, number>()
+    const groups = countGroups(pattern)
     for (let raw = 1; raw <= groups; raw++) {
       if (hidden.includes(raw)) continue
       slot.set(raw, out.length)
@@ -125,13 +127,16 @@ export const createRegexPool = () => {
   const regexByKey = new Map<string, number>()
   const convByKey = new Map<string, number>()
   const failures: Failure[] = []
-  const dead = (): Conv => ({ src: '(?!)', mode: Mode.Search, set: false, fold: false, groups: 0, refs: false })
+  const dead = (): Draft => ({ src: '(?!)', mode: Mode.Search, set: false, fold: false })
 
-  const internConv = (conv: Conv) => {
-    const key = JSON.stringify(conv)
+  const internConv = (draft: Draft) => {
+    const key = JSON.stringify(draft)
     let id = convByKey.get(key)
     if (id === undefined) {
-      id = convs.push(conv) - 1
+      const entry = entryOf(draft)
+      // It runs against the text from the search start on, where a lookbehind sees nothing before.
+      if (draft.mode === Mode.Clip) entry.before.fill(1)
+      id = convs.push({ ...draft, ...entry }) - 1
       convByKey.set(key, id)
     }
     return id
@@ -153,7 +158,7 @@ export const createRegexPool = () => {
       : [source]
     const ids = variants.map((variant) => {
       try {
-        return internConv(toConv(variant))
+        return internConv(toDraft(variant))
       } catch (error) {
         failures.push({ source: raw, error: error instanceof Error ? error.message : String(error) })
         return internConv(dead())

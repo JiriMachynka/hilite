@@ -1,7 +1,8 @@
 {
   "sizes": {
-    "shikiJs": 81584,
-    "shikiOnig": 216090,
+    "shikiJs": 81537,
+    "shikiOnig": 216002,
+    "shikiJsRaw": 67427,
     "hljs": 16082,
     "prism": 8624,
     "starry": 66331,

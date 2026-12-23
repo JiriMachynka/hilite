@@ -1,8 +1,8 @@
 import type { Token } from '@hilite/core'
-import { fontStyles, splitLines, styleLine } from './style.ts'
+import { colorOf, fontStyles, splitLines, styleLine } from './style.ts'
 import type { Styled } from './style.ts'
 import { Font } from './theme.ts'
-import type { Theme } from './theme.ts'
+import type { Attrs, Theme } from './theme.ts'
 
 export interface RenderToken {
   content: string
@@ -39,7 +39,7 @@ export interface HtmlOptions {
   transformers?: Transformer[]
 }
 
-const escapeText = (text: string) => text.replace(/&/g, '&#x26;').replace(/</g, '&#x3C;')
+const escapeText = (text: string) => (/[&<]/.test(text) ? text.replace(/&/g, '&#x26;').replace(/</g, '&#x3C;') : text)
 const escapeAttr = (text: string) => text.replace(/&/g, '&#x26;').replace(/"/g, '&#x22;')
 
 const decorated = Font.Underline | Font.Strikethrough
@@ -69,6 +69,36 @@ const fromStyled = (token: Styled): RenderToken => {
   if (token.color) style.push(['color', token.color])
   style.push(...fontStyles(token.font))
   return { content: token.content, offset: token.offset, style, classes: [], font: token.font }
+}
+
+const styleText = (style: [string, string][]) => style.map(([key, value]) => `${key}:${value}`).join(';')
+
+const openTag = (theme: Theme, attrs: Attrs) => {
+  const color = colorOf(theme, attrs.fg)
+  const style = styleText([...(color ? [['color', color] satisfies [string, string]] : []), ...fontStyles(attrs.font)])
+  return style ? `<span style="${escapeAttr(style)}">` : '<span>'
+}
+
+/** A line in one theme that nothing else wants to edit goes straight to markup: the same steps as below, in one pass. */
+const plainLine = (theme: Theme, line: string, tokens: Token[]) => {
+  const styled = styleLine(theme, line, tokens)
+  let html = ''
+  let carry = ''
+  for (let i = 0; i < styled.length; i++) {
+    const { content, font, attrs } = styled[i]!
+    const mergeable = !(font & decorated)
+    if (mergeable && i < styled.length - 1 && whitespace.test(content)) {
+      carry += content
+      continue
+    }
+    if (carry && !mergeable) {
+      html += `<span>${carry}</span>`
+      carry = ''
+    }
+    html += `${(attrs.open ??= openTag(theme, attrs))}${escapeText(carry + content)}</span>`
+    carry = ''
+  }
+  return html
 }
 
 const COLOR_KEYS = ['color', 'background-color']
@@ -125,13 +155,22 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
   const rendering = options.colorsRendering ?? 'css-vars'
   let preClass: string
   let preStyle: string
-  let renderLines: RenderToken[][]
+  let renderLines: RenderToken[][] = []
+  let body: string | undefined
+  const transformers = options.transformers ?? []
 
   if (options.themes) {
     const defaultColor = options.defaultColor === undefined ? 'light' : options.defaultColor
-    const entries = Object.entries(options.themes)
-      .filter(([, theme]) => theme)
-      .sort(([a], [b]) => (a === defaultColor ? -1 : b === defaultColor ? 1 : 0))
+    const entries = Object.entries(options.themes).filter(([, theme]) => theme)
+    const has = (name: string) => entries.some(([key]) => key === name)
+    if (defaultColor === 'light-dark()') {
+      if (entries.length > 1 && !(has('light') && has('dark')))
+        throw new Error('defaultColor "light-dark()" needs `light` and `dark` entries in `themes`')
+    } else if (defaultColor && !has(defaultColor))
+      throw new Error(
+        `\`themes\` has no "${defaultColor}" entry for the default color; add one or set \`defaultColor\``,
+      )
+    entries.sort(([a], [b]) => (a === defaultColor ? -1 : b === defaultColor ? 1 : 0))
     const order = entries.map(([name]) => name)
     const styled = align(
       entries.map(([, theme]) => lines.map((line, i) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? [])))),
@@ -181,18 +220,22 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
     preStyle = defaultColor ? `background-color:${bg};color:${fg}` : [fg, bg].join(';')
   } else {
     const theme = options.theme!
-    renderLines = lines.map((line, i) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? []).map(fromStyled)))
+    if (transformers.length === 0 && !options.classMode)
+      body = lines
+        .map((line, i) => `<span class="line">${line === '' ? '' : plainLine(theme, line, tokens[i] ?? [])}</span>`)
+        .join('\n')
+    else
+      renderLines = lines.map((line, i) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? []).map(fromStyled)))
     preClass = `shiki ${theme.data.name || ''}`
     preStyle = `background-color:${themeColor(theme, 'bg')};color:${themeColor(theme, 'fg')}`
   }
 
-  const transformers = options.transformers ?? []
   let classes: Map<string, number> | undefined
   if (options.classMode) {
     classes = new Map()
     renderLines = renderLines.map((line) =>
       line.map((token) => {
-        const key = token.style.map(([k, v]) => `${k}:${v}`).join(';')
+        const key = styleText(token.style)
         if (!key) return token
         if (!classes!.has(key)) classes!.set(key, classes!.size)
         return { ...token, style: [], classes: [`t${classes!.get(key)}`] }
@@ -203,13 +246,13 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
   renderLines = renderLines.map(mergeWhitespace)
   for (const transformer of transformers) transformer.tokens?.(renderLines)
 
-  const body = renderLines
+  body ??= renderLines
     .map((tokens, index) => {
       const line: RenderLine = { classes: ['line'], tokens }
       for (const transformer of transformers) transformer.line?.(line, index + 1)
       const spans = line.tokens
         .map((token) => {
-          const style = token.style.map(([k, v]) => `${k}:${v}`).join(';')
+          const style = styleText(token.style)
           const attrs =
             (token.classes.length ? ` class="${escapeAttr(token.classes.join(' '))}"` : '') +
             (style ? ` style="${escapeAttr(style)}"` : '')

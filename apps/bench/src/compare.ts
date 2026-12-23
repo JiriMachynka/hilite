@@ -21,6 +21,17 @@ import json from 'shiki/langs/json.mjs'
 import theme from 'shiki/themes/github-dark.mjs'
 export const h = await createHighlighterCore({ themes: [theme], langs: [ts, py, rs, css, json], engine: ${engine === 'js' ? 'createJavaScriptRegexEngine()' : "createOnigurumaEngine(import('shiki/wasm'))"} })`
 
+const shikiRaw = `
+import { createHighlighterCore } from 'shiki/core'
+import { createJavaScriptRawEngine } from 'shiki/engine/javascript'
+import ts from '@shikijs/langs-precompiled/typescript'
+import py from '@shikijs/langs-precompiled/python'
+import rs from '@shikijs/langs-precompiled/rust'
+import css from '@shikijs/langs-precompiled/css'
+import json from '@shikijs/langs-precompiled/json'
+import theme from 'shiki/themes/github-dark.mjs'
+export const h = await createHighlighterCore({ themes: [theme], langs: [ts, py, rs, css, json], engine: createJavaScriptRawEngine() })`
+
 const hljs = `
 import hljs from 'highlight.js/lib/core'
 import ts from 'highlight.js/lib/languages/typescript'
@@ -51,6 +62,7 @@ export const s = await createStarryNight([ts, py, rs, css, json])`
 const sizes = {
   shikiJs: (await measureBundle(shiki('js'))).brotli,
   shikiOnig: (await measureBundle(shiki('onig'))).brotli,
+  shikiJsRaw: (await measureBundle(shikiRaw)).brotli,
   hljs: (await measureBundle(hljs)).brotli,
   prism: (await measureBundle(prism)).brotli,
   starry: (await measureBundle(starry)).brotli,

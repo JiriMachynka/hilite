@@ -13,42 +13,111 @@ interface Mutation {
 }
 
 const tokenizer = 'packages/core/src/tokenizer.ts'
+const entry = 'packages/compiler/src/entry.ts'
 const theme = 'packages/render/src/theme.ts'
 const html = 'packages/render/src/html.ts'
 const style = 'packages/render/src/style.ts'
 
 const mutations: Mutation[] = [
   {
-    name: 'ties between parts go to the later part',
+    name: 'children win ties against the end pattern',
     file: tokenizer,
-    from: 'if (!best || hit.indices[0]! < best.indices[0]!) best = hit',
-    to: 'if (!best || hit.indices[0]! <= best.indices[0]!) best = hit',
+    from: 'const edgeAt = edgeFits ? (edgeLast ? count : 0) : -1',
+    to: 'const edgeAt = edgeFits ? count : -1',
   },
   {
-    name: 'tie inside a scan prefers the later alternative',
+    name: 'applyEndPatternLast ignored',
     file: tokenizer,
-    from: 'alt.index < best.index))',
-    to: 'alt.index > best.index))',
+    from: 'const edgeAt = edgeFits ? (edgeLast ? count : 0) : -1',
+    to: 'const edgeAt = edgeFits ? 0 : -1',
   },
   {
     name: 'priority injections lose ties',
     file: tokenizer,
-    from: 'injected.priorityMatch && injectedStart === resultStart',
-    to: 'false',
+    from: 'priority === -1 ? own : own - 1',
+    to: 'own - 1',
   },
-  { name: 'anchor not set after a begin match', file: tokenizer, from: '        anchor = matchEnd\n', to: '' },
+  {
+    name: 'plain injections win ties',
+    file: tokenizer,
+    from: 'priority === -1 ? own : own - 1',
+    to: 'own',
+  },
+  {
+    name: 'later injections win ties against earlier ones',
+    file: tokenizer,
+    from: 'limit = hit.indices[0]! - 1',
+    to: 'limit = hit.indices[0]!',
+  },
   {
     name: '\\G never allowed',
     file: tokenizer,
-    from: 'return scan(scannerFor(rule, stack.endValues, isFirstLine, pos === anchor, 0), text, pos)',
-    to: 'return scan(scannerFor(rule, stack.endValues, isFirstLine, false, 0), text, pos)',
+    from: 'const anchors = (isFirstLine ? 1 : 0) + (pos === anchor ? 2 : 0)',
+    to: 'const anchors = isFirstLine ? 1 : 0',
   },
   {
     name: '\\A never allowed on the first line',
     file: tokenizer,
-    from: 'return scan(scannerFor(rule, stack.endValues, isFirstLine, pos === anchor, 0), text, pos)',
-    to: 'return scan(scannerFor(rule, stack.endValues, false, pos === anchor, 0), text, pos)',
+    from: 'const anchors = (isFirstLine ? 1 : 0) + (pos === anchor ? 2 : 0)',
+    to: 'const anchors = pos === anchor ? 2 : 0',
   },
+  {
+    name: 'a sticky pattern may match further on',
+    file: tokenizer,
+    from: 'else if (at !== from) return null',
+    to: '',
+  },
+  {
+    name: 'case folding past ASCII forgotten on ASCII lines',
+    file: tokenizer,
+    from: '(fold ? foldsUnicode : needsUnicode)',
+    to: 'needsUnicode',
+  },
+  {
+    name: 'a property without ASCII characters leaves an empty class',
+    file: tokenizer,
+    from: ": '\\\\x80'",
+    to: ": ''",
+  },
+  {
+    name: 'nesting without a limit',
+    file: tokenizer,
+    from: 'stack.contentScopes.ids.length >= MAX_SCOPES',
+    to: 'false',
+  },
+  {
+    name: 'a negative lookaround rules out every character past ASCII',
+    file: entry,
+    from: 'ANY & ~(chars & ~OTHER)',
+    to: 'ANY & ~chars',
+  },
+  {
+    name: 'an optional part counts as needed',
+    file: entry,
+    from: 'needs: min === 0 ? ANY : part.needs',
+    to: 'needs: part.needs',
+  },
+  {
+    name: 'begin-capture text inside a class taken literally',
+    file: entry,
+    from: `at = end
+      return placeholder.test(text) ? unknown : one(text)`,
+    to: `at = end
+      return one(text)`,
+  },
+  {
+    name: 'a clipped pattern is held to the character before it',
+    file: 'packages/compiler/src/regex-pool.ts',
+    from: 'if (draft.mode === Mode.Clip) entry.before.fill(1)',
+    to: '',
+  },
+  {
+    name: 'scopes of every nesting ever seen are kept',
+    file: 'packages/core/src/scopes.ts',
+    from: 'if (kept > KEPT_IDS) {',
+    to: 'if (false) {',
+  },
+  { name: 'anchor not set after a begin match', file: tokenizer, from: '        anchor = matchEnd\n', to: '' },
   { name: 'end backreferences not filled', file: tokenizer, from: 'if (rule.regex2?.refs) {', to: 'if (false) {' },
   {
     name: 'downcase command ignored',
@@ -73,18 +142,6 @@ const mutations: Mutation[] = [
     file: tokenizer,
     from: 'if (!advanced && old.enterPos === pos) {',
     to: 'if (false) {',
-  },
-  {
-    name: 'applyEndPatternLast ignored',
-    file: tokenizer,
-    from: 'owner.applyEndPatternLast ? [children, end] : [end, children]',
-    to: '[end, children]',
-  },
-  {
-    name: 'backreferences in combined regex not shifted',
-    file: tokenizer,
-    from: '`(?:\\\\${Number(n) + offset})`',
-    to: '`(?:\\\\${Number(n)})`',
   },
   {
     name: 'transferred capture groups ignored',
@@ -139,6 +196,12 @@ const mutations: Mutation[] = [
     name: 'whitespace tokens never merge',
     file: html,
     from: 'if (mergeable && whitespace.test(token.content) && line[index + 1]) {',
+    to: 'if (false) {',
+  },
+  {
+    name: 'whitespace tokens never merge in the direct path',
+    file: html,
+    from: 'if (mergeable && i < styled.length - 1 && whitespace.test(content)) {',
     to: 'if (false) {',
   },
   {

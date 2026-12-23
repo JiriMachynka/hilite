@@ -1,5 +1,5 @@
-import { FIELDS, Mode, RULE_STRIDE, Slot } from './format.ts'
-import type { Cap, Conv, Lang, Regex } from './format.ts'
+import { Chars, FIELDS, Mode, RULE_STRIDE, Slot } from './format.ts'
+import type { Cap, CharSet, Conv, Lang, Regex } from './format.ts'
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'
 
@@ -24,7 +24,8 @@ export const decode = (text: string): Lang => {
   const header: Header = JSON.parse(lines[0]!)
   const names = lines.slice(1, 1 + header.names)
   const sources = lines.slice(1 + header.names, 1 + header.names + header.convs)
-  const stream = lines[1 + header.names + header.convs]!
+  const starts = lines[1 + header.names + header.convs]!.split(' ')
+  const stream = lines[2 + header.names + header.convs]!
 
   let at = 0
   const next = () => {
@@ -50,13 +51,26 @@ export const decode = (text: string): Lang => {
   const nCaps = next()
   const nLists = next()
 
-  const convs: Conv[] = sources.map((src) => ({
+  const sets = new Map<string, CharSet>([['', new Uint8Array(Chars.Count).fill(1)]])
+  const setOf = (text: string) => {
+    let set = sets.get(text)
+    if (!set) {
+      set = Uint8Array.from(
+        { length: Chars.Count },
+        (_, kind) => (ALPHABET.indexOf(text[Math.floor(kind / 6)] ?? '0') >> (kind % 6)) & 1,
+      )
+      sets.set(text, set)
+    }
+    return set
+  }
+  const convs: Conv[] = sources.map((src, i) => ({
     src,
     mode: Mode.Search,
     set: false,
     fold: false,
-    groups: 0,
-    refs: /\\[1-9]/.test(src.replace(/\\\\/g, '')),
+    before: setOf(starts[i * 3]!),
+    first: setOf(starts[i * 3 + 1]!),
+    later: [...starts[i * 3 + 2]!].map((kind) => ALPHABET.indexOf(kind)),
   }))
   for (const conv of convs) {
     const packed = next()
@@ -64,7 +78,6 @@ export const decode = (text: string): Lang => {
     conv.set = Boolean(packed & 4)
     conv.fold = Boolean(packed & 8)
   }
-  for (const conv of convs) conv.groups = next()
   for (let count = next(); count--;) {
     const conv = convs[next()]!
     conv.map = many(next(), () => many(next(), next))
@@ -124,19 +137,5 @@ export const decode = (text: string): Lang => {
     lists.push(many(next(), () => (previous += unzig(next()))))
   }
 
-  return {
-    scope: header.scope,
-    deps: header.deps,
-    names,
-    regexes,
-    convs,
-    rules: [...zeros(RULE_STRIDE), ...records.flat()],
-    lists,
-    caps,
-    externals: header.externals,
-    exports: header.exports,
-    injections: header.injections,
-    injectTo: header.injectTo,
-    injectionSelector: header.injectionSelector,
-  }
+  return { ...header, names, regexes, convs, rules: [...zeros(RULE_STRIDE), ...records.flat()], lists, caps }
 }

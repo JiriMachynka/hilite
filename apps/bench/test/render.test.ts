@@ -90,6 +90,15 @@ test('light-dark() default color matches Shiki', () => {
   ).toBe(want)
 })
 
+test('themes without the default color key are rejected, as in Shiki', () => {
+  const themes = { dim: lightTheme, dark: darkTheme }
+  expect(() => shiki.codeToHtml(code, { lang: 'demo', themes: { dim: 't-light', dark: 't-dark' } })).toThrow()
+  expect(() => renderHtml(code, tokens, { themes })).toThrow('no "light" entry')
+  expect(() => renderHtml(code, tokens, { themes, defaultColor: 'light-dark()' })).toThrow('needs `light` and `dark`')
+  expect(renderHtml(code, tokens, { themes, defaultColor: 'dim' }).html).toContain('--shiki-dark')
+  expect(renderHtml(code, tokens, { themes, defaultColor: false }).html).toContain('--shiki-dim')
+})
+
 test('class mode swaps inline styles for classes and a stylesheet', () => {
   const { html, css } = renderHtml(code, tokens, { theme: darkTheme, classMode: true })
   expect(html).not.toContain('<span style=')

@@ -31,8 +31,10 @@ export const createHighlighter = <L extends string, T extends string>(options: H
     let promise = themes.get(name)
     if (!promise) {
       const load = options.themes[name]
-      if (!load) throw new Error(`unknown theme "${name}"`)
-      themes.set(name, (promise = load().then((module) => createTheme(module.default))))
+      if (!load) return Promise.reject(new Error(`unknown theme "${name}"`))
+      const loading = load().then((module) => createTheme(module.default))
+      themes.set(name, (promise = loading))
+      loading.catch(() => themes.delete(name))
     }
     return promise
   }

@@ -50,3 +50,9 @@ jobs:
           if (failed.length) throw new Error(failed.join('\n'))
           "
         working-directory: packages/hilite
+      # The Shiki comparison runs on Bun only, so Node has to produce the tokens Bun does.
+      - name: Tokens match between Bun and Node
+        run: |
+          bun apps/bench/src/engine-tokens.mjs > bun.txt
+          node apps/bench/src/engine-tokens.mjs > node.txt
+          diff bun.txt node.txt

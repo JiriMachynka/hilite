@@ -25,8 +25,11 @@ export const createLoader = ({ langs, deps = {}, aliases = {} }: LoaderOptions) 
     let promise = modules.get(name)
     if (!promise) {
       const load = langs[name]
-      if (!load) throw new Error(`unknown language "${name}"`)
-      modules.set(name, (promise = load().then((module) => module.default)))
+      if (!load) return Promise.reject(new Error(`unknown language "${name}"`))
+      const loading = load().then((module) => module.default)
+      modules.set(name, (promise = loading))
+      // A failed fetch is forgotten so the next call tries again.
+      loading.catch(() => modules.delete(name))
     }
     return promise
   }

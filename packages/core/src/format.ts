@@ -47,6 +47,33 @@ export const enum Mode {
   Clip = 2,
 }
 
+/**
+ * Characters sorted into kinds: a letter in either case, any digit, any control character, and each other ASCII character
+ * on its own. That is enough to tell where a pattern can start, and far shorter to write down than single characters.
+ */
+export const enum Chars {
+  Digit = 26,
+  Control = 27,
+  /** Everything past ASCII. */
+  Other = 63,
+  /** Before the first character of the text, or after the last. */
+  Edge = 64,
+  Count = 65,
+}
+
+/** ASCII code to kind. */
+export const KINDS = (() => {
+  let alone: number = Chars.Control
+  return Uint8Array.from({ length: 128 }, (_, code) => {
+    const ch = String.fromCharCode(code)
+    if (/[a-z]/i.test(ch)) return (code & 31) - 1
+    return /\d/.test(ch) ? Chars.Digit : /[\t\n -~]/.test(ch) ? ++alone : Chars.Control
+  })
+})()
+
+/** One flag per kind. */
+export type CharSet = Uint8Array
+
 export interface Conv {
   /** JS regex source, run with the `u` flag, or `v` when `set` is true. */
   src: string
@@ -55,10 +82,11 @@ export interface Conv {
   set: boolean
   /** Case-insensitive as a whole, run with the `i` flag. Partial `(?i:…)` is already spelled out in `src`. */
   fold: boolean
-  /** Raw JS capture groups, needed to place alternatives inside one combined regex. */
-  groups: number
-  /** `\N` backreferences inside the source, which must be shifted when combined. */
-  refs: boolean
+  /** What can sit just before a match and what can start one. The pattern only runs where both fit. */
+  before: CharSet
+  first: CharSet
+  /** Kinds of which a match needs at least one, at its start or later in the text; empty when nothing is certain. */
+  later: number[]
   /** Oniguruma group -> JS groups, only when atomic/possessive emulation shuffled them. */
   map?: number[][]
 }

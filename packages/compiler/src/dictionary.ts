@@ -9,7 +9,7 @@ import { join } from 'node:path'
 export const buildDictionary = (blobs: Map<string, string>, maxBytes = 1024 * 1024) => {
   const seen = new Map<string, number>()
   for (const text of blobs.values()) {
-    const lines = text.split('\n').slice(1, -1)
+    const lines = text.split('\n').slice(1, -2)
     for (const line of new Set(lines)) if (line.length > 12) seen.set(line, (seen.get(line) ?? 0) + 1)
   }
   const ranked = [...seen].filter(([, n]) => n >= 2).sort((a, b) => a[1] * a[0].length - b[1] * b[0].length)

@@ -16,7 +16,6 @@ const parseInclude = (include: string): Include => {
 }
 
 export interface CompileContext {
-  /** Scope names of every grammar that can be linked against. */
   /** Whether `repository[name]` (or the grammar itself when `name` is null) exists in the grammar for `scopeName`. */
   hasRule: (scopeName: string, name: string | null) => boolean
   /** Repository names other grammars include from this one. */

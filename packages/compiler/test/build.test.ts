@@ -8,12 +8,16 @@ import { loadRegistry } from '../src/registry.ts'
 const registry = await loadRegistry()
 
 test('a module gives back exactly the text it wraps', async () => {
-  for (const text of ['a`b', '``', '${x}', '$${x}', '\\${2}', '\\\\${2}', '\\`', '\\\\`', 'end\\', 'end\\\\']) {
+  const ascii = ['a`b', '``', '${x}', '$${x}', '\\${2}', '\\\\${2}', '\\`', '\\\\`', 'end\\', 'end\\\\']
+  // Bun rewrites raw non-ASCII inside a tagged template as `\uXXXX` text, so a module has to stay ASCII.
+  const beyond = ['\uE001', '(\uE001)\uE002', 'a\\\uE001', 'a\\\\\uE001', 'é`ü', '\u{1F600}', '\uFFFF', 'end\uE001\\']
+  for (const text of [...ascii, ...beyond]) {
     // A fresh directory each time: Bun caches directory listings between imports.
     const file = join(mkdtempSync(join(tmpdir(), 'hilite-module-')), 'blob.js')
     writeFileSync(file, toModule(text))
     const module: { default: string } = await import(file)
     expect(module.default).toBe(text)
+    expect(toModule(text)).not.toMatch(/[\u0080-\uffff]/)
   }
 })
 

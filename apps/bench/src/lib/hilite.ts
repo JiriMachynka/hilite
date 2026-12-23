@@ -21,7 +21,8 @@ const encodedOf = (registry: Sources, name: string) => {
 export const hiliteFrom = (registry: Sources, lang: string, bundle = bundleOf(registry, lang)) => {
   const reg = createRegistry()
   for (const member of bundle) addLang(reg, decode(encodedOf(registry, member)))
-  const grammar = createGrammar(reg, registry.sources.get(lang)!.grammar.scopeName)!
+  const scope = registry.sources.get(lang)!.grammar.scopeName
+  const grammar = createGrammar(reg, scope)!
   const tokens = (code: string) => {
     let state: Frame | null = null
     return code.split(/\r?\n/).map((line) => {

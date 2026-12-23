@@ -1,5 +1,5 @@
-import { FIELDS, RULE_STRIDE, Slot } from '@hilite/core/format'
-import type { Conv, Lang } from '@hilite/core/format'
+import { Chars, FIELDS, RULE_STRIDE, Slot } from '@hilite/core/format'
+import type { CharSet, Conv, Lang } from '@hilite/core/format'
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'
 
@@ -121,6 +121,20 @@ export const encode = (lang: Lang) => {
     for (const raws of map) mapStream.push(vlq(raws.length), ...raws.map(vlq))
   }
 
+  // Where each pattern can start: two sets, six flags a letter with trailing zeros left off, and a list of kinds. Nothing
+  // at all stands for a set that rules nothing out. Compression finds the many repeats better than a table of sets does.
+  const setText = (set: CharSet) => {
+    if (set.every(Boolean)) return ''
+    const letters = Array.from(
+      { length: Math.ceil(Chars.Count / 6) },
+      (_, n) => ALPHABET[set.slice(n * 6, n * 6 + 6).reduce((bits, on, bit) => bits | (on << bit), 0)],
+    )
+    return letters.join('').replace(/0+$/, '') || '0'
+  }
+  const starts = convList
+    .flatMap((conv) => [setText(conv.before), setText(conv.first), conv.later.map((kind) => ALPHABET[kind]).join('')])
+    .join(' ')
+
   const nameList = names.order.map((old) => lang.names[old - 1]!)
   const sources = convList.map((c) => c.src)
   if ([...nameList, ...sources].some((text) => text.includes('\n')))
@@ -144,7 +158,6 @@ export const encode = (lang: Lang) => {
     vlq(caps.order.length + 1),
     vlq(lists.order.length + 1),
     convList.map((c) => vlq(c.mode | (c.set ? 4 : 0) | (c.fold ? 8 : 0))).join(''),
-    convList.map((c) => vlq(c.groups)).join(''),
     mapStream.join(''),
     convStream.join(''),
     extras.join(''),
@@ -154,5 +167,5 @@ export const encode = (lang: Lang) => {
     listStream.join(''),
   ].join('')
 
-  return [JSON.stringify(header), ...nameList, ...sources, numeric].join('\n')
+  return [JSON.stringify(header), ...nameList, ...sources, starts, numeric].join('\n')
 }

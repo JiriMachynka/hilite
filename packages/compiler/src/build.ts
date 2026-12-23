@@ -45,13 +45,25 @@ export interface LangReport {
 export const brotli = (data: string | Uint8Array) =>
   brotliCompressSync(typeof data === 'string' ? Buffer.from(data) : Buffer.from(data)).length
 
+const escapeUnits = (run: string) =>
+  run
+    .split('')
+    .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    .join('')
+
 /**
  * A blob as an ES module, so bundlers can split one chunk per language. `String.raw` keeps backslashes as written,
  * so only an unescaped backtick or `${` and a trailing backslash need splicing in through an interpolation.
+ * Non-ASCII goes through one too: Bun prints raw non-ASCII in a tagged template as `\uXXXX` text, which the raw
+ * string then keeps as six characters.
  */
 export const toModule = (text: string) =>
   `export default String.raw\`${text
     .replace(/(?<!\\)((?:\\\\)*)(`|\$\{)/g, (_, run: string, ch: string) => `${run}\${'${ch[0]}'}${ch.slice(1)}`)
+    .replace(
+      /(?<!\\)((?:\\\\)*)(\\?)([\u0080-\uffff]+)/g,
+      (_, run: string, slash: string, chars: string) => `${run}\${'${slash && '\\\\'}${escapeUnits(chars)}'}`,
+    )
     .replace(/(?<!\\)((?:\\\\)*)\\$/, "$1${'\\\\'}")}\``
 
 export const compileLanguage = (registry: Registry, name: string) => {
