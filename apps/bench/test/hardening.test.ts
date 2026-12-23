@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { compileLanguage, compileTheme, createRegistry } from '@hilite/compiler'
 import { addLang, createGrammar, createRegistry as createCoreRegistry, decode, tokenize } from '@hilite/core'
-import { createHighlighter } from 'hilite'
+import { createHighlighter } from 'hilite-js'
 import { createTheme, renderHtml } from '@hilite/render'
 import { grammar } from './helpers.ts'
 

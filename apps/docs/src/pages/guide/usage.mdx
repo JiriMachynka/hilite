@@ -24,7 +24,7 @@ console.log(`The answer is ${answer}`)
 `codeToHtml` needs no setup. It loads the language and theme on first use and keeps them.
 
 ```typescript title="highlight.ts"
-import { codeToHtml, notationDiff } from 'hilite'
+import { codeToHtml, notationDiff } from 'hilite-js'
 
 const html = await codeToHtml('let a = 1 // [!code ++]', {
   lang: 'ts',
@@ -42,7 +42,7 @@ const html = await codeToHtml('let a = 1 // [!code ++]', {
 Languages and themes are string unions, so your editor completes them and a typo is a compile error.
 
 ```typescript title="names.ts"
-import { bundledLanguages, bundledThemes, type BundledLanguage, type BundledTheme } from 'hilite'
+import { bundledLanguages, bundledThemes, type BundledLanguage, type BundledTheme } from 'hilite-js'
 
 const lang: BundledLanguage = 'typescript'   // 'typscript' is a type error
 const theme: BundledTheme = 'github-dark'
@@ -58,7 +58,7 @@ Misspell a name and the compiler suggests the right one:
 The top-level functions share one highlighter. `createHighlighter()` gives you a separate one with the same methods.
 
 ```typescript title="instance.ts"
-import { createHighlighter } from 'hilite'
+import { createHighlighter } from 'hilite-js'
 
 // codeToHtml and friends share one of these. Make your own if you want to control its lifetime.
 const highlighter = createHighlighter()
@@ -114,15 +114,15 @@ console.log(await codeToAnsi(code, { lang: 'ts', theme: 'github-dark' }))
 
 ## Without the wrapper
 
-The tokenizer and the renderer are exported from `hilite/core`. Use them to tokenize once and render several themes.
+The tokenizer and the renderer are exported from `hilite-js/core`. Use them to tokenize once and render several themes.
 
 ```typescript title="low-level.ts"
-import { createLoader, createTheme, renderHtml, tokenize } from 'hilite/core'
-import deps from 'hilite/deps'
-import githubDark from 'hilite/themes/github-dark'
-import githubLight from 'hilite/themes/github-light'
+import { createLoader, createTheme, renderHtml, tokenize } from 'hilite-js/core'
+import deps from 'hilite-js/deps'
+import githubDark from 'hilite-js/themes/github-dark'
+import githubLight from 'hilite-js/themes/github-light'
 
-const loader = createLoader({ langs: { typescript: () => import('hilite/langs/typescript') }, deps })
+const loader = createLoader({ langs: { typescript: () => import('hilite-js/langs/typescript') }, deps })
 const tokens = tokenize(await loader.grammar('typescript'), code)
 
 // Tokenize once, render as many themes as you like.

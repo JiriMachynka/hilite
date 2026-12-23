@@ -4,10 +4,10 @@ import { fileIcon } from '../lib/icons.ts'
 
 // One install command per package manager, in tabs. The script remembers the pick across pages.
 const managers = [
-  ['bun', 'bun add hilite'],
-  ['npm', 'npm install hilite'],
-  ['pnpm', 'pnpm add hilite'],
-  ['yarn', 'yarn add hilite'],
+  ['bun', 'bun add hilite-js'],
+  ['npm', 'npm install hilite-js'],
+  ['pnpm', 'pnpm add hilite-js'],
+  ['yarn', 'yarn add hilite-js'],
 ]
 const panes = await Promise.all(
   managers.map(async ([pm, command]) => ({

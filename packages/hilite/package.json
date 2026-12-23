@@ -1,5 +1,5 @@
 {
-  "name": "hilite",
+  "name": "hilite-js",
   "version": "0.1.0",
   "description": "Syntax highlighting with the TextMate grammars and themes VS Code uses, on the JavaScript regex engine. No WebAssembly.",
   "keywords": [
@@ -12,7 +12,7 @@
     "tm-grammar",
     "vscode"
   ],
-  "homepage": "https://github.com/JiriMachynka/hilite#readme",
+  "homepage": "https://hilite.jirimachynka.com",
   "bugs": "https://github.com/JiriMachynka/hilite/issues",
   "license": "MIT",
   "author": "Jiří Machynka",

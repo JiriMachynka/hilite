@@ -57,7 +57,7 @@ export const pages: Record<string, Page> = {
     title: 'API reference',
     label: 'API',
     description:
-      'Every export of hilite and hilite/core: codeToHtml, createHighlighter, the transformers and the bundled names.',
+      'Every export of hilite-js and hilite-js/core: codeToHtml, createHighlighter, the transformers and the bundled names.',
   },
   'api/packages.html': {
     title: 'Internal packages',

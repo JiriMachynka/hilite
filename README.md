@@ -54,11 +54,11 @@ Every language in the token corpus matched 100%.
 ## Use
 
 ```sh
-bun add hilite   # or: npm install hilite, pnpm add hilite
+bun add hilite-js   # or: npm install hilite-js, pnpm add hilite-js
 ```
 
 ```ts
-import { codeToHtml } from 'hilite'
+import { codeToHtml } from 'hilite-js'
 
 const html = await codeToHtml('const answer: number = 42', { lang: 'ts', theme: 'github-dark' })
 ```
@@ -68,7 +68,7 @@ Nothing to build or configure: 260 languages and 65 themes are included and load
 Comment markers work as in Shiki's notation transformers:
 
 ```ts
-import { codeToHtml, notationDiff, notationFocus, notationHighlight } from 'hilite'
+import { codeToHtml, notationDiff, notationFocus, notationHighlight } from 'hilite-js'
 
 await codeToHtml(code, {
   lang: 'ts',
@@ -78,7 +78,7 @@ await codeToHtml(code, {
 // let a = 1 // [!code ++]   marks the line as added and removes the comment
 ```
 
-To pick your own languages, use `hilite/core`; see `packages/hilite/README.md`. The pieces under it (`@hilite/core`, `@hilite/render`, `@hilite/highlight`, `@hilite/compiler`) are workspace packages, not published to npm. They are documented below for working on Hilite itself.
+To pick your own languages, use `hilite-js/core`; see `packages/hilite/README.md`. The pieces under it (`@hilite/core`, `@hilite/render`, `@hilite/highlight`, `@hilite/compiler`) are workspace packages, not published to npm. They are documented below for working on Hilite itself.
 
 ## Internal packages
 
@@ -155,7 +155,7 @@ bun run docs                             # Astro build: writes apps/docs/dist fr
 
 Node 20 or newer, or a current browser (Chrome 112, Safari 17, Firefox 116): some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24, and Chrome was tested; Safari and Firefox were not.
 
-The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
+The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite-js/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
 
 ## Untrusted input
 

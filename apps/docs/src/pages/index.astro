@@ -23,7 +23,7 @@ const darkThemes = build.themes.filter((t) => t.type === 'dark')
 const stripes = await Promise.all(build.themes.map((t) => themeStripe(t.name)))
 
 const dropSource = `import { codeToHtml } from 'shiki' // [!code --]
-import { codeToHtml } from 'hilite' // [!code ++]
+import { codeToHtml } from 'hilite-js' // [!code ++]
 
 const html = await codeToHtml(code, {
   lang: 'ts',

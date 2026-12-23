@@ -16,7 +16,7 @@ Add it from npm with your package manager:
 ## Use
 
 ```typescript title="highlight.ts"
-import { codeToHtml, notationDiff } from 'hilite'
+import { codeToHtml, notationDiff } from 'hilite-js'
 
 const html = await codeToHtml('let a = 1 // [!code ++]', {
   lang: 'ts',
@@ -29,13 +29,13 @@ That is the whole setup. The first call loads the language and theme it needs, a
 
 ## What is in the package
 
-| Entry                           | What it is                                                                                                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hilite`                        | `codeToHtml` and friends, `createHighlighter`, the transformers, and the names of all {build.languages.length} languages and {build.themes.length} themes. |
-| `hilite/core`                   | The same engine without the bundled languages and themes, for when you pick your own. See [Bundling languages](bundles.html).                              |
-| `hilite/langs/<name>`           | One compiled language as an ES module.                                                                                                                     |
-| `hilite/themes/<name>`          | One compiled theme.                                                                                                                                        |
-| `hilite/deps`, `hilite/aliases` | Which languages include which, and the alternate names such as `ts`.                                                                                       |
+| Entry                                 | What it is                                                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hilite-js`                           | `codeToHtml` and friends, `createHighlighter`, the transformers, and the names of all {build.languages.length} languages and {build.themes.length} themes. |
+| `hilite-js/core`                      | The same engine without the bundled languages and themes, for when you pick your own. See [Bundling languages](bundles.html).                              |
+| `hilite-js/langs/<name>`              | One compiled language as an ES module.                                                                                                                     |
+| `hilite-js/themes/<name>`             | One compiled theme.                                                                                                                                        |
+| `hilite-js/deps`, `hilite-js/aliases` | Which languages include which, and the alternate names such as `ts`.                                                                                       |
 
 ## Requirements
 

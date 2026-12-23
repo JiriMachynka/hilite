@@ -5,7 +5,7 @@ layout: ../../layouts/Doc.astro
 import Raw from '../../components/Raw.astro'
 import { dl } from '../../lib/html.ts'
 
-The `hilite` package is built from four workspace packages. They live in the repo and are not published to npm: everything public is in `hilite` and `hilite/core`. This page is for working on Hilite itself, or for compiling your own languages and themes from a clone.
+The `hilite-js` package is built from four workspace packages. They live in the repo and are not published to npm: everything public is in `hilite-js` and `hilite-js/core`. This page is for working on Hilite itself, or for compiling your own languages and themes from a clone.
 
 ## @hilite/highlight
 
@@ -97,7 +97,7 @@ Themes, HTML and ANSI output, and the transformers. Options are those of [`codeT
 A transformer is `{ tokens?, line?, pre? }`. `tokens(lines)` edits the token lists before markup, `line(line, number)` runs on each line and may change its classes, `pre(attrs)` edits the attributes of the outer element.
 
 ```typescript title="custom.ts"
-import type { Transformer } from 'hilite'
+import type { Transformer } from 'hilite-js'
 
 const numbered: Transformer = {
   line: (line, n) => {
@@ -151,11 +151,11 @@ const themes = await buildThemes({ out: './dist' })
 
 ### Your own theme
 
-Run this in a clone of the repo. `compileTheme` returns plain data, so you can save it as a module and pass it to `createTheme` from `hilite` in your project.
+Run this in a clone of the repo. `compileTheme` returns plain data, so you can save it as a module and pass it to `createTheme` from `hilite-js` in your project.
 
 ```typescript title="theme.ts"
 import { compileTheme } from '@hilite/compiler'
-import { createTheme } from 'hilite'
+import { createTheme } from 'hilite-js'
 
 // Any VS Code or Shiki theme object.
 const theme = createTheme(compileTheme(myTheme))

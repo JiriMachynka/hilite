@@ -21,19 +21,19 @@ Syntax highlighting with the TextMate grammars and themes VS Code uses, on the J
 ## Install
 
 ```sh
-npm install hilite
+npm install hilite-js
 ```
 
 ```sh
-bun add hilite
-pnpm add hilite
-yarn add hilite
+bun add hilite-js
+pnpm add hilite-js
+yarn add hilite-js
 ```
 
 ## Quick start
 
 ```ts
-import { codeToHtml } from 'hilite'
+import { codeToHtml } from 'hilite-js'
 
 const html = await codeToHtml('const answer: number = 42', {
   lang: 'ts',
@@ -54,7 +54,7 @@ Colors come out as CSS variables, the same ones Shiki writes.
 ## Diff, highlight and focus
 
 ```ts
-import { codeToHtml, notationDiff, notationHighlight, notationFocus } from 'hilite'
+import { codeToHtml, notationDiff, notationHighlight, notationFocus } from 'hilite-js'
 
 await codeToHtml(code, {
   lang: 'ts',
@@ -69,7 +69,7 @@ await codeToHtml(code, {
 ## Terminal output and tokens
 
 ```ts
-import { codeToAnsi, codeToTokens } from 'hilite'
+import { codeToAnsi, codeToTokens } from 'hilite-js'
 
 console.log(await codeToAnsi(code, { lang: 'py', theme: 'nord' }))
 const lines = await codeToTokens(code, 'py')
@@ -81,15 +81,15 @@ const lines = await codeToTokens(code, 'py')
 
 ## Pick your own languages
 
-`hilite/core` is the same engine without the bundled maps. Name only what you use and a bundler leaves the rest out.
+`hilite-js/core` is the same engine without the bundled maps. Name only what you use and a bundler leaves the rest out.
 
 ```ts
-import { createHighlighterCore } from 'hilite/core'
-import deps from 'hilite/deps'
+import { createHighlighterCore } from 'hilite-js/core'
+import deps from 'hilite-js/deps'
 
 const highlighter = createHighlighterCore({
-  langs: { python: () => import('hilite/langs/python') },
-  themes: { nord: () => import('hilite/themes/nord') },
+  langs: { python: () => import('hilite-js/langs/python') },
+  themes: { nord: () => import('hilite-js/themes/nord') },
   deps,
 })
 ```
@@ -114,7 +114,7 @@ Render options: `theme`, `themes`, `defaultColor`, `cssVariablePrefix`, `colorsR
 
 Node 20 or newer, or a current browser (Chrome 112, Safari 17, Firefox 116): some grammars use the regular expression `v` flag. CI loads every language on Node 20, 22 and 24, and Chrome was tested; Safari and Firefox were not.
 
-The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
+The default entry references every bundled language, so bundlers emit a file for each (about 330 files and 6 MB in esbuild and Vite). On size-limited platforms use `hilite-js/core` and name your languages: one language and one theme came to 3 files and about 160 KB.
 
 ## Untrusted input
 

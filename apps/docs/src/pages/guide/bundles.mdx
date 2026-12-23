@@ -9,26 +9,26 @@ Each language is an ES module loaded with a dynamic `import()`, so a bundler giv
 
 ## The default
 
-`import { codeToHtml } from 'hilite'` brings the engine plus a map of {build.languages.length} languages and {build.themes.length} themes. A bundler emits a chunk for every language, but a visitor downloads only the ones used.
+`import { codeToHtml } from 'hilite-js'` brings the engine plus a map of {build.languages.length} languages and {build.themes.length} themes. A bundler emits a chunk for every language, but a visitor downloads only the ones used.
 
 ## Edge runtimes and serverless
 
-Those chunks still count toward upload limits. The default entry bundled with esbuild or Vite came to about 330 files and 6 MB, too much for a small serverless or Workers limit. `hilite/core` with one language and one theme came to 3 files and about 160 KB. Neither build was run on a Workers runtime.
+Those chunks still count toward upload limits. The default entry bundled with esbuild or Vite came to about 330 files and 6 MB, too much for a small serverless or Workers limit. `hilite-js/core` with one language and one theme came to 3 files and about 160 KB. Neither build was run on a Workers runtime.
 
 ## Pick your languages
 
-If you know the set in advance, use `hilite/core` and name the languages and themes yourself. A bundler leaves everything else out.
+If you know the set in advance, use `hilite-js/core` and name the languages and themes yourself. A bundler leaves everything else out.
 
 ```typescript title="highlighter.ts"
-import { createHighlighterCore } from 'hilite/core'
-import deps from 'hilite/deps'
+import { createHighlighterCore } from 'hilite-js/core'
+import deps from 'hilite-js/deps'
 
 const highlighter = createHighlighterCore({
   langs: {
-    typescript: () => import('hilite/langs/typescript'),
-    python: () => import('hilite/langs/python'),
+    typescript: () => import('hilite-js/langs/typescript'),
+    python: () => import('hilite-js/langs/python'),
   },
-  themes: { 'github-dark': () => import('hilite/themes/github-dark') },
+  themes: { 'github-dark': () => import('hilite-js/themes/github-dark') },
   deps,
 })
 const html = await highlighter.codeToHtml(code, { lang: 'python', theme: 'github-dark' })
@@ -40,7 +40,7 @@ Sizes are brotli. The core is {kb(sizes.core.brotli)} KB and core with the rende
 
 ## Languages that include others
 
-Markdown, HTML, Vue and others embed other languages. `hilite/deps` records that, and the loader fetches the included languages together with the one you asked for. Pass it to `createHighlighterCore` as shown above.
+Markdown, HTML, Vue and others embed other languages. `hilite-js/deps` records that, and the loader fetches the included languages together with the one you asked for. Pass it to `createHighlighterCore` as shown above.
 
 ## Themes
 

@@ -26,7 +26,7 @@ const shiki = async (langs: 'json' | 'precompiled', regex: 'onig' | 'js' | 'raw'
 
 const load = async () => {
   if (engine === 'hilite') {
-    const { createHighlighter } = await import('hilite')
+    const { createHighlighter } = await import('hilite-js')
     const highlighter = createHighlighter()
     await highlighter.codeToHtml('', { lang: 'javascript', theme: 'github-dark' })
     return () => highlighter.codeToHtml(src, { lang: 'javascript', theme: 'github-dark' })

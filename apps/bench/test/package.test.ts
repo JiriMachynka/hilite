@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
-import { bundledLanguages, bundledThemes, codeToAnsi, codeToHtml, createHighlighter, notationDiff } from 'hilite'
-import * as main from 'hilite'
-import { bundledLanguagesInfo, bundledThemesInfo } from 'hilite'
-import * as core from 'hilite/core'
-import { createHighlighterCore } from 'hilite/core'
+import { bundledLanguages, bundledThemes, codeToAnsi, codeToHtml, createHighlighter, notationDiff } from 'hilite-js'
+import * as main from 'hilite-js'
+import { bundledLanguagesInfo, bundledThemesInfo } from 'hilite-js'
+import * as core from 'hilite-js/core'
+import { createHighlighterCore } from 'hilite-js/core'
 import { createHighlighter as createShiki } from 'shiki'
 
 const code = 'const answer: number = 42 // [!code ++]\nlet s = `a${1}`'
@@ -55,11 +55,11 @@ test('names are checked by the compiler and by the loader', async () => {
 })
 
 test('the core entry takes only the languages you hand it', async () => {
-  const { default: deps } = await import('hilite/deps')
+  const { default: deps } = await import('hilite-js/deps')
   const small = createHighlighterCore({
-    langs: { python: () => import('hilite/langs/python') },
+    langs: { python: () => import('hilite-js/langs/python') },
     deps,
-    themes: { nord: () => import('hilite/themes/nord') },
+    themes: { nord: () => import('hilite-js/themes/nord') },
   })
   expect(await small.codeToHtml('x = 1', { lang: 'python', theme: 'nord' })).toBe(
     shiki.codeToHtml('x = 1', { lang: 'python', theme: 'nord' }),

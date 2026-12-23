@@ -23,7 +23,7 @@
     "@wooorm/starry-night": "^3.11.0",
     "hast-util-to-html": "^9.0.5",
     "highlight.js": "^11.12.0",
-    "hilite": "workspace:*",
+    "hilite-js": "workspace:*",
     "prismjs": "^1.30.0"
   }
 }

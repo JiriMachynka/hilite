@@ -4,7 +4,7 @@ layout: ../../layouts/Doc.astro
 
 import Scopes from '../../components/Scopes.astro'
 
-export const exploreSource = `import { codeToHtml } from 'hilite'
+export const exploreSource = `import { codeToHtml } from 'hilite-js'
 
 export const render = async (code: string) => {
   const html = await codeToHtml(code, {
