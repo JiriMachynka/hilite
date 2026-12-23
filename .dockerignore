@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.astro
+**/.turbo
+.git
+.env
+.env.*
+codedb.snapshot
+packages/hilite/src/data

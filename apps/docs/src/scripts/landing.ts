@@ -1,5 +1,4 @@
 import { highlightCode, highlightDual, onFetch } from './engine.ts'
-import { tabs } from './tabs.ts'
 
 const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 
@@ -64,50 +63,9 @@ if (split) {
   })
 }
 
-// Lines: every combination is pre-rendered, the checkboxes pick which one shows.
-const marks = document.querySelector<HTMLElement>('[data-marks]')
-if (marks) {
-  const boxes = [...marks.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
-  const views = [...marks.querySelectorAll<HTMLElement>('.view')]
-  const show = () => {
-    const key = boxes.map((box) => (box.checked ? 1 : 0)).join('')
-    for (const view of views) view.classList.toggle('on', view.dataset.key === key)
-  }
-  let touched = false
-  marks.addEventListener('change', () => {
-    touched = true
-    show()
-  })
-
-  // On first scroll-in: start from the source as written, then switch the transformers on one at a time.
-  marks.closest('.fig')!.addEventListener(
-    'reveal',
-    () => {
-      for (const box of boxes) box.checked = false
-      show()
-      boxes.forEach((box, i) =>
-        setTimeout(
-          () => {
-            if (touched) return
-            box.checked = true
-            show()
-          },
-          900 * (i + 1),
-        ),
-      )
-    },
-    { once: true },
-  )
-}
-
-// Outputs: a tablist, arrow keys move between tabs.
-const tour = document.querySelector<HTMLElement>('[data-tour]')
-if (tour) tabs(tour)
-
-// Loading: one row per chunk the engine fetched, the bar is this page's share of every language and theme.
+// Loading: a meter of every chunk this page fetched, against shipping every language and theme.
 const log = document.querySelector<HTMLElement>('[data-fetch-log]')
 if (log) {
-  const list = log.querySelector<HTMLElement>('.log')!
   const total = log.querySelector<HTMLElement>('.log-total')!
   const bar = log.querySelector<HTMLElement>('.log-bar span')!
   const all = Number(log.dataset.all)
@@ -119,83 +77,26 @@ if (log) {
         kind === 'theme' ? `option[value="${name}"][data-bytes]` : `button[data-lang="${name}"][data-bytes]`,
       )?.dataset.bytes ?? 0,
     )
-  const cell = (className: string, text: string) => {
-    const span = document.createElement('span')
-    span.className = className
-    span.textContent = text
-    return span
-  }
-  let sum = Number(list.querySelector<HTMLElement>('li')!.dataset.bytes)
+  let files = 1
+  let sum = Number(log.dataset.engine)
   const update = () => {
-    total.textContent = `${list.children.length} files, ${kb(sum)} KB`
+    total.textContent = `Fetched ${files} files, ${kb(sum)} KB`
     bar.style.width = `${Math.max(0.5, (sum / all) * 100)}%`
   }
   onFetch(({ kind, name }) => {
-    const bytes = bytesOf(kind, name)
-    sum += bytes
-    const row = document.createElement('li')
-    row.className = 'new'
-    row.append(cell('log-kind', kind), cell('log-name', name), cell('log-kb', `${kb(bytes)} KB`))
-    list.append(row)
+    files++
+    sum += bytesOf(kind, name)
     update()
   })
   update()
-}
 
-// Types: the language string is an input; the readout says what TypeScript would.
-const types = document.querySelector<HTMLElement>('[data-types]')
-if (types) {
-  const input = types.querySelector<HTMLInputElement>('.types-input')!
-  const diag = types.querySelector<HTMLElement>('.types-diag')!
-  const list = types.querySelector<HTMLElement>('.types-list')!
-  const names = [...types.querySelectorAll('option')].map((option) => option.value)
-  const known = new Set(names)
-
-  // Edit distance, for the "Did you mean" TypeScript adds when a name is close enough.
-  const distance = (a: string, b: string) => {
-    let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-    for (let i = 1; i <= a.length; i++) {
-      const next = [i]
-      for (let j = 1; j <= b.length; j++)
-        next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
-      row = next
-    }
-    return row[b.length]!
-  }
-
-  const check = () => {
-    const value = input.value
-    input.style.width = `${Math.max(1, value.length)}ch`
-    const valid = known.has(value)
-    types.toggleAttribute('data-invalid', !valid)
-    if (valid) diag.textContent = `'${value}' is a BundledLanguage.`
-    else {
-      const limit = Math.max(2, Math.floor(value.length * 0.34))
-      const best = names
-        .map((name) => ({ name, d: distance(value, name) }))
-        .filter(({ d }) => d <= limit)
-        .sort((a, b) => a.d - b.d)[0]
-      diag.textContent = best
-        ? `error TS2820: Type '"${value}"' is not assignable to type 'BundledLanguage'. Did you mean '"${best.name}"'?`
-        : `error TS2322: Type '"${value}"' is not assignable to type 'BundledLanguage'.`
-    }
-    const matches = value ? names.filter((name) => name.startsWith(value) && name !== value).slice(0, 6) : []
-    list.replaceChildren(
-      ...matches.map((name) => {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'chip'
-        button.textContent = name
-        return button
-      }),
-    )
-  }
-  list.addEventListener('click', (event) => {
-    if (!(event.target instanceof HTMLButtonElement)) return
-    input.value = event.target.textContent ?? ''
-    check()
-    input.focus()
-  })
-  input.addEventListener('input', check)
-  check()
+  // On first scroll-in the bar grows from nothing to this page's share.
+  log.closest('.fig')!.addEventListener(
+    'reveal',
+    () => {
+      bar.style.width = '0'
+      setTimeout(update, 350)
+    },
+    { once: true },
+  )
 }

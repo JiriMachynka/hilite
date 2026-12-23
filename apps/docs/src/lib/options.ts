@@ -4,7 +4,7 @@ export const optionRows: [string, string][] = [
   ['themes', 'An object of names, such as `{ light, dark }`. Colors become CSS variables.'],
   [
     'defaultColor',
-    'Which key of `themes` is written inline. `false` writes none, `"light-dark()"` uses the CSS function.',
+    'Which key of `themes` is written inline. Default `"light"`; a key that is not in `themes` throws. `false` writes none, `"light-dark()"` uses the CSS function.',
   ],
   ['cssVariablePrefix', 'Prefix of the variables. Default `--shiki-`.'],
   ['colorsRendering', '`"css-vars"` (default) or `"none"` to drop the variables.'],

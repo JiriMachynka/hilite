@@ -5,16 +5,16 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/hilite"><img alt="npm" src="https://img.shields.io/npm/v/hilite?color=f5683d&labelColor=0e1218"></a>
   <a href="https://www.npmjs.com/package/hilite"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite?color=f5683d&labelColor=0e1218"></a>
-  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-4.9%20KB%20brotli-f5683d?labelColor=0e1218">
+  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-5.6%20KB%20brotli-f5683d?labelColor=0e1218">
   <img alt="types" src="https://img.shields.io/badge/types-included-f5683d?labelColor=0e1218">
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite?color=f5683d&labelColor=0e1218"></a>
 </p>
 
 Syntax highlighting with the TextMate grammars and themes VS Code uses, on the JavaScript regex engine. No WebAssembly, nothing to configure.
 
-- **Tiny.** The tokenizer is 4.9 KB brotli. Tokenizer, renderer, five languages and a theme come to 36.6 KB, against 80 KB for Shiki's JavaScript engine and 211 KB with Oniguruma.
+- **Tiny.** The tokenizer is 5.6 KB brotli. With the renderer, five languages and a theme it comes to 40 KB. Shiki takes 66 KB with precompiled grammars and 211 KB with Oniguruma.
 - **Same output as Shiki.** HTML is byte-identical to Shiki's `codeToHtml`, and tokens match Shiki with Oniguruma on 260 languages.
-- **Fast when warm.** A 2,000-line file highlights in 48 ms, against 85 ms for Shiki's JavaScript engine.
+- **Fast.** On Node, a 2,000-line file takes 94 ms on the first run, import included, and 11 ms once warm. Shiki with precompiled grammars takes 224 ms and 92 ms.
 - **Loads what you show.** 260 languages and 65 themes are included. Each loads the first time it is used, as its own file.
 - **Typed.** Language and theme names are typed, so a typo is a compile error.
 
@@ -118,7 +118,7 @@ The default entry references every bundled language, so bundlers emit a file for
 
 ## Untrusted input
 
-Each line is limited to 500 ms of tokenizing (`tokenizeTimeLimit`, the same default as Shiki); after that the rest of the line is left unstyled. Lines of 20,000 characters or more are skipped (`tokenizeMaxLineLength`, `0` turns it off), and cap the size of code you do not control. The time limit is only checked between regex matches, so a single catastrophically backtracking match is not interrupted: a crafted grammar or input can still block the thread. If you highlight untrusted code, run it in a worker you can terminate on a deadline. Deeply nested input is still slow to render even when tokenizing is cut off, so a size cap matters.
+Each line is limited to 500 ms of tokenizing (`tokenizeTimeLimit`, the same default as Shiki); after that the rest of the line is left unstyled. Lines of 20,000 characters or more are skipped (`tokenizeMaxLineLength`, `0` turns it off), and cap the size of code you do not control. The time limit is only checked between regex matches, so a single catastrophically backtracking match is not interrupted: a crafted grammar or input can still block the thread. If you highlight untrusted code, run it in a worker you can terminate on a deadline. Scopes can nest 2,500 deep; past that, the rest of the line keeps the scopes it had reached, so a line of open braces cannot exhaust memory.
 
 ## License
 

@@ -43,7 +43,7 @@ export const pages: Record<string, Page> = {
   },
   'guide/performance.html': {
     title: 'Performance',
-    description: 'Let the shared highlighter warm up, tokenize once for several themes, and ship fewer languages.',
+    description: 'What the first call costs, how to warm up, and how to handle code you do not control.',
   },
   'guide/migrate.html': {
     title: 'Migrate from Shiki',
@@ -54,8 +54,10 @@ export const pages: Record<string, Page> = {
     description: 'How closely Hilite matches Shiki, how it was checked, and the known differences.',
   },
   'api/hilite.html': {
-    title: 'Hilite',
-    description: 'The package: codeToHtml, createHighlighter, the transformers and the bundled names.',
+    title: 'API reference',
+    label: 'API',
+    description:
+      'Every export of hilite and hilite/core: codeToHtml, createHighlighter, the transformers and the bundled names.',
   },
   'api/packages.html': {
     title: 'Internal packages',
@@ -77,11 +79,10 @@ export const pages: Record<string, Page> = {
   },
   'benchmarks.html': {
     title: 'Benchmarks',
-    description: 'Hilite measured against Shiki: bundle size, speed and output equality.',
+    description: 'Hilite measured against Shiki on Node and Bun: bundle size, speed and identical output.',
   },
   'how-it-works.html': {
-    title: 'Internals',
-    label: 'How it works',
+    title: 'How it works',
     description: 'What happens between a TextMate grammar and a token: resolve, convert, intern, encode, scan, walk.',
   },
   'playground.html': {
@@ -122,6 +123,8 @@ export const groups: { title: string; paths: string[] }[] = [
   },
 ]
 export const reading = groups.flatMap((g) => g.paths)
+
+export const repo = 'https://github.com/JiriMachynka/hilite'
 
 export const topNav: [string, string][] = [
   ['Guide', 'guide/index.html'],

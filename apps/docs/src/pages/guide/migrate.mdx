@@ -57,5 +57,5 @@ const html = await codeToHtml(code, {
 - `codeToHast` and hast-based transformer hooks (`span`, `code`, `postprocess`). Hilite transformers get a plain token and line structure instead.
 - Decorations, meta strings, grammar state and `structure: "inline"`.
 - Word highlight and error or warning levels in the notation transformers.
-- Loading a language or theme from raw JSON at runtime. Compile it first with `@hilite/compiler`.
+- Loading a language or theme from raw JSON at runtime. Compile it first with the [compiler](../api/packages.html#hilite-compiler), which runs from a clone of the repo.
 - Shiki integrations such as twoslash, rehype and markdown-it. You can call `codeToHtml` from your own plugin.

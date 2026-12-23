@@ -1,7 +1,7 @@
 // Short programs for the editors on the landing page and the playground.
 export const samples: Record<string, string> = {
   typescript:
-    'type Ok<T> = { ok: true; value: T }\nexport const parse = (text: string): Ok<number> | { ok: false } => {\n  const n = Number(text)\n  return Number.isNaN(n) ? { ok: false } : { ok: true, value: n }\n}\n',
+    'type Result = { ok: true; value: number } | { ok: false }\n\nexport const parse = (text: string): Result => {\n  const value = Number(text)\n  if (Number.isNaN(value)) return { ok: false }\n  return { ok: true, value }\n}\n',
   javascript: 'const sum = (...xs) => xs.reduce((a, b) => a + b, 0)\nconsole.log(`total: ${sum(1, 2, 3)}`) // 6\n',
   python:
     'def fib(n: int) -> int:\n    """Naive on purpose."""\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\nprint([fib(i) for i in range(10)])\n',

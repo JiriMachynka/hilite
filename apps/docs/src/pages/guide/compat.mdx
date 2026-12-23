@@ -20,6 +20,7 @@ The scripts live in `apps/bench`. The mutation check breaks the tokenizer and th
 - {failedPatterns ? <>{failedPatterns} of {int(totalPatterns)} patterns fail to convert.</> : <>All {int(totalPatterns)} patterns convert. One in the <code>ahk2</code> grammar is rewritten first, because oniguruma-to-es reads its <code>\xff</code> as a multibyte sequence; the token checks cover it.</>}
 - {int(capMapPatterns)} patterns need a capture map and {int(clipPatterns)} use `\G` away from the start. They convert, and the token checks cover them.
 - When a marker-only comment is the last line of the snippet, Shiki leaves a stray newline before `</code>`. Hilite does not.
+- Some languages extend another one: `ts-tags` adds tagged templates to TypeScript. That only works if the extending language loads first. In Shiki you list languages up front; Hilite loads them on demand, so highlight something in `ts-tags` before your first TypeScript snippet. Do it in the same order on the server and in the browser, or their output can differ.
 
 ## What is not covered
 

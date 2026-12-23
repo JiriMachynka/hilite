@@ -5,57 +5,38 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/hilite"><img alt="npm" src="https://img.shields.io/npm/v/hilite?color=f5683d&labelColor=0e1218"></a>
   <a href="https://www.npmjs.com/package/hilite"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite?color=f5683d&labelColor=0e1218"></a>
-  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-4.9%20KB%20brotli-f5683d?labelColor=0e1218">
+  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-5.6%20KB%20brotli-f5683d?labelColor=0e1218">
   <img alt="no WebAssembly" src="https://img.shields.io/badge/WebAssembly-none-f5683d?labelColor=0e1218">
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite?color=f5683d&labelColor=0e1218"></a>
 </p>
 
-VS Code-grade highlighting in a 4.9 KB tokenizer, with no WebAssembly.
+Syntax highlighting with the grammars VS Code uses, with no WebAssembly.
 
-Hilite runs TextMate grammars on the JavaScript regex engine. Languages are compiled ahead of time. The browser loads a 4.9 KB tokenizer and only the languages on the page.
+Hilite runs TextMate grammars on the JavaScript regex engine. Languages are compiled ahead of time. The browser loads a 5.6 KB tokenizer and only the languages on the page.
 
 ## Numbers
 
-Everything below comes from scripts in `apps/bench`. Shiki bundle sizes are from an earlier run of the same five languages, minified and brotli-compressed.
+Everything below comes from scripts in `apps/bench`, run on one machine.
 
-### Size (brotli)
+|                    | Grammars             | WebAssembly | 5 languages | Node, first run | Node, warm | Bun, first run | Bun, warm |
+| ------------------ | -------------------- | ----------- | ----------: | --------------: | ---------: | -------------: | --------: |
+| Hilite             | TextMate             | no          |     39.9 KB |           94 ms |      11 ms |          44 ms |     12 ms |
+| Shiki, precompiled | TextMate             | no          |     65.8 KB |          224 ms |      92 ms |         921 ms |     89 ms |
+| Shiki, JS engine   | TextMate             | no          |     79.6 KB |          260 ms |      90 ms |         958 ms |     86 ms |
+| Shiki, Oniguruma   | TextMate             | yes         |    210.9 KB |          280 ms |      89 ms |         279 ms |     82 ms |
+| starry-night       | TextMate             | yes         |    168.9 KB |          311 ms |      67 ms |         239 ms |     62 ms |
+| highlight.js       | hand-written regexes | no          |     15.7 KB |           32 ms |      16 ms |          28 ms |     15 ms |
+| Prism              | hand-written regexes | no          |      8.4 KB |           20 ms |      11 ms |          14 ms |      8 ms |
 
-| What                                                                  |    Size |
-| --------------------------------------------------------------------- | ------: |
-| Tokenizer (`@hilite/core`)                                            |  4.9 KB |
-| Tokenizer + renderer                                                  |  9.0 KB |
-| Tokenizer, renderer, TypeScript, Python, Rust, CSS, JSON, GitHub Dark | 36.6 KB |
-| Shiki + Oniguruma (same five languages)                               |  211 KB |
-| Shiki + JavaScript engine (same five)                                 |   80 KB |
+- **Size** is minified and brotli-compressed, with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme. starry-night includes its WebAssembly. CSS themes for the last three are left out.
+- **Speed** is a 67 KB, 2,000-line JavaScript file, median of five fresh processes on Node 26.4.0 and Bun 1.4.5. The first run includes importing the library, the grammar and the theme.
+- **Versions:** Shiki 4.5.0, highlight.js 11.12.0, Prism 1.30.0, starry-night 3.11.0.
 
-Average language file is 0.92 times the size of Shiki's grammar JSON. The target was half or less. Regular expressions are most of each file, and converting them to JavaScript does not shrink them. With a shared 550 KB brotli dictionary the average drops to 0.82 when the dictionary was built from other languages, 0.78 when it includes the language itself.
+Of the highlighters that use TextMate grammars, Hilite is the smallest and the fastest. Prism and highlight.js are smaller and quicker on the first run, with simpler grammars. Once warm, Hilite is about as fast as they are: ahead on some languages, behind on others.
 
-### Speed
+The Hilite tokenizer alone is 5.6 KB, and 10.0 KB with the renderer. The average language file is the same size as Shiki's grammar JSON (1.01 times): regular expressions are most of each file, and converting them to JavaScript does not shrink them. The whole bundle is smaller because the engine is.
 
-A 67 KB, 2,000-line JavaScript file, github-dark, median of five fresh Bun processes.
-
-| Engine                    |  Init | First run |  Warm |
-| ------------------------- | ----: | --------: | ----: |
-| Hilite                    |  2 ms |    208 ms | 48 ms |
-| Shiki + Oniguruma         | 10 ms |    250 ms | 79 ms |
-| Shiki + JavaScript engine |  3 ms |  1,569 ms | 85 ms |
-
-First run still misses the 200 ms target. Warm run beats both Shiki engines.
-
-### Compared with other highlighters
-
-Same machine, same 2,000-line file, same five languages. Prism, highlight.js and starry-night sizes leave out their CSS themes. Versions: Shiki 4.5.0, highlight.js 11.12.0, Prism 1.30.0, starry-night 3.11.0.
-
-|                              |   Hilite | Shiki, JS engine | Shiki, Oniguruma |            starry-night |         highlight.js |                Prism |
-| ---------------------------- | -------: | ---------------: | ---------------: | ----------------------: | -------------------: | -------------------: |
-| Grammars                     | TextMate |         TextMate |         TextMate |                TextMate | hand-written regexes | hand-written regexes |
-| Needs WebAssembly            |       no |               no |              yes |                     yes |                   no |                   no |
-| Bundle, 5 languages (brotli) |  36.6 KB |          79.7 KB |         211.0 KB | 64.8 KB + 104.1 KB wasm |              15.7 KB |               8.4 KB |
-| First run                    |   208 ms |         1,569 ms |           250 ms |                  125 ms |                21 ms |                11 ms |
-| Warm run                     |    48 ms |            85 ms |            79 ms |                   63 ms |                14 ms |                 8 ms |
-| Uses VS Code themes          |      yes |              yes |              yes |                      no |                   no |                   no |
-
-Among the TextMate highlighters Hilite is the smallest and the fastest warm. Prism and highlight.js are smaller and several times faster, with simpler grammars. starry-night starts faster. More rows (languages, themes, transformers) are on the docs Comparison page. Reproduce with `bun apps/bench/src/compare.ts` and `bun apps/bench/src/speed-all.ts`.
+Reproduce with `bun apps/bench/src/size.ts`, `compare.ts` and `speed-all.ts`.
 
 ### Same output as Shiki
 
@@ -66,20 +47,9 @@ The reference is Shiki with Oniguruma, fed the same grammars.
 | Tokens vs Shiki + Oniguruma | 140,249 of 140,249 | 260 languages; sample, truncated, CRLF, empty, and edge inputs       |
 | HTML vs Shiki               |     3,987 of 3,987 | byte for byte: single theme, light and dark pair, CSS variables      |
 | Themes                      |         780 of 780 | 65 bundled themes, alone and paired, six languages                   |
-| Mutation check              |           24 of 24 | deliberate bugs in the tokenizer and renderer, each caught by a test |
+| Mutation check              |           34 of 34 | deliberate bugs in the tokenizer and renderer, each caught by a test |
 
 Every language in the token corpus matched 100%.
-
-### What was asked for
-
-| Target                                   | Asked for                        |         Measured |        |
-| ---------------------------------------- | -------------------------------- | ---------------: | ------ |
-| Core runtime                             | under 10 KB                      |           4.9 KB | met    |
-| Five languages + theme                   | about 30 KB (25 to 40)           |          36.6 KB | met    |
-| Average language vs Shiki's grammar JSON | half the size or less            |            0.92x | missed |
-| First run on the 2,000-line file         | under 200 ms                     |           208 ms | missed |
-| Warm run                                 | no slower than Shiki + JS engine |   48 ms vs 85 ms | met    |
-| Token match                              | 99% per language                 | 100.000% overall | met    |
 
 ## Use
 
@@ -108,9 +78,9 @@ await codeToHtml(code, {
 // let a = 1 // [!code ++]   marks the line as added and removes the comment
 ```
 
-To pick your own languages, use `hilite/core`; see `packages/hilite/README.md`. The pieces under it (`@hilite/core`, `@hilite/render`, `@hilite/highlight`, `@hilite/compiler`) are documented below.
+To pick your own languages, use `hilite/core`; see `packages/hilite/README.md`. The pieces under it (`@hilite/core`, `@hilite/render`, `@hilite/highlight`, `@hilite/compiler`) are workspace packages, not published to npm. They are documented below for working on Hilite itself.
 
-## API
+## Internal packages
 
 ### `@hilite/highlight`
 
@@ -157,8 +127,8 @@ Build time. Reads `tm-grammars` and the Shiki theme files and writes one module 
 1. **Resolve.** Includes and repository references become numeric rule ids. Rules another grammar can reach are exported by name; everything else is dropped.
 2. **Convert.** Every Oniguruma pattern goes through oniguruma-to-es once, at build time. 21,367 of 22,508 convert cleanly, 587 need a capture map (atomic groups, repeated names), 553 use `\G` somewhere other than the start. None fail in the build. One pattern in ahk2 is rewritten first, because oniguruma-to-es reads its `\xff` as a multibyte sequence; the token checks cover it.
 3. **Intern.** Scope names and regex sources go into one string table per language. Identical regexes, capture tables, and child lists are stored once.
-4. **Encode.** Columns of small integers, written as base-64 digits, so a language is a single ES module and a bundler can give it its own chunk.
-5. **Scan.** At run time the patterns of the active rule are joined into one regex, so one search finds the earliest match. Rules with the same children share that regex. Patterns that need the `v` or `i` flag run on their own and tie with the joined regex by rule order.
+4. **Encode.** Columns of small integers, written as base-64 digits, so a language is a single ES module and a bundler can give it its own chunk. Each regex also carries the characters its match can start with, the ones that can come before it, and a few that must still appear on the line.
+5. **Scan.** At run time the scanner moves through the line one position at a time. The character there and the one before it rule out most patterns without running them. The rest are tried in the order the grammar lists them, and the first match wins. A regex is compiled on first use and shared by every rule that lists it; lines with only ASCII get a version without the Unicode tables, which V8 compiles much faster. The eight most recently used grammars keep their compiled regexes.
 6. **Walk.** A port of the TextMate loop: begin and end rules, captures that re-tokenize, while rules, injections, and end patterns that refer back to what began them.
 
 ## Languages and themes
@@ -176,7 +146,8 @@ bun apps/bench/src/diff-html.ts          # HTML byte comparison
 bun apps/bench/src/diff-themes.ts        # 65 themes, six languages
 bun apps/bench/src/diff-transformers.ts  # line and comment transformers vs @shikijs/transformers
 bun apps/bench/src/compare.ts            # sizes next to Shiki, starry-night, highlight.js, Prism
-bun apps/bench/src/mutate.ts             # 24 deliberate bugs
+bun apps/bench/src/speed-all.ts          # first run and warm run, on Node and Bun
+bun apps/bench/src/mutate.ts             # 34 deliberate bugs
 bun run docs                             # Astro build: writes apps/docs/dist from the reports
 ```
 
@@ -188,7 +159,7 @@ The default entry references every bundled language, so bundlers emit a file for
 
 ## Untrusted input
 
-Each line is limited to 500 ms of tokenizing (`tokenizeTimeLimit`, the same default as Shiki); after that the rest of the line is left unstyled. Lines of 20,000 characters or more are skipped (`tokenizeMaxLineLength`, `0` turns it off), and cap the size of code you do not control. The time limit is only checked between regex matches, so a single catastrophically backtracking match is not interrupted: a crafted grammar or input can still block the thread. If you highlight untrusted code, run it in a worker you can terminate on a deadline. Deeply nested input is still slow to render even when tokenizing is cut off, so a size cap matters.
+Each line is limited to 500 ms of tokenizing (`tokenizeTimeLimit`, the same default as Shiki); after that the rest of the line is left unstyled. Lines of 20,000 characters or more are skipped (`tokenizeMaxLineLength`, `0` turns it off), and cap the size of code you do not control. The time limit is only checked between regex matches, so a single catastrophically backtracking match is not interrupted: a crafted grammar or input can still block the thread. If you highlight untrusted code, run it in a worker you can terminate on a deadline. Scopes can nest 2,500 deep; past that, the rest of the line keeps the scopes it had reached, so a line of open braces cannot exhaust memory.
 
 ## License
 

@@ -52,10 +52,7 @@ const headings = [
     <li>
       <div class="pipeline-text">
         <strong>Scan</strong>
-        <p>
-          A rule's patterns are joined into one regex, so a single search finds the next match. Patterns that need the
-          <code>v</code> or <code>i</code> flag run on their own and tie with it by rule order.
-        </p>
+        <p>At each character, only the patterns that can match there are tried, and the first match wins.</p>
       </div>
     </li>
     <li>

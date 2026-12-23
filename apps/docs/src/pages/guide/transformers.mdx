@@ -49,7 +49,7 @@ Transformers edit the lines before they become markup. The comment markers are t
 ## Use them
 
 ```typescript title="transformers.ts"
-import { notationDiff, notationFocus, notationHighlight } from '@hilite/render'
+import { codeToHtml, notationDiff, notationFocus, notationHighlight } from 'hilite'
 
 await codeToHtml(code, {
   lang: 'ts',
@@ -89,7 +89,7 @@ When you do not control the source, pass line numbers. The classes are the same,
   <div>
 
 ```typescript title="lines.ts"
-import { lineDiff, lineFocus, lineHighlight } from '@hilite/render'
+import { codeToHtml, lineDiff, lineFocus, lineHighlight } from 'hilite'
 
 await codeToHtml(code, {
   lang: 'ts',
@@ -109,6 +109,8 @@ await codeToHtml(code, {
 A transformer is an object with up to three hooks. `tokens` edits the token lists, `line` runs on each line, `pre` edits the attributes of the outer element.
 
 ```typescript title="custom.ts"
+import type { Transformer } from 'hilite'
+
 const numbered: Transformer = {
   line: (line, n) => {
     line.classes.push(n % 2 ? 'odd' : 'even')

@@ -3,49 +3,57 @@ layout: ../layouts/Doc.astro
 ---
 
 import Raw from '../components/Raw.astro'
-import { build, meanRatio } from '../lib/data.ts'
-import { accuracyTable, gapTable, sizeFigure, speedFigure } from '../lib/figures.ts'
+import { build, bun, meanRatio, node } from '../lib/data.ts'
+import { accuracyTable, bunFigure, nodeFigure, sizeFigure } from '../lib/figures.ts'
 
 export const dictionary = build.dictionary
 
-Everything here comes from scripts in `apps/bench`. The Shiki sizes are from the same five languages with a minified, brotli-compressed bundle.
+How Hilite measures up against Shiki, the highlighter whose output it reproduces. For Prism, highlight.js and starry-night, see [Comparison](comparison.html).
+
+Shiki comes in three versions here. The Oniguruma engine is its default and needs WebAssembly. The JS engine converts grammars while your code runs. The precompiled one uses grammars converted ahead of time, as Hilite does.
 
 ## Bundle size
 
-Brotli, in KB. TypeScript, Python, Rust, CSS and JSON with GitHub Dark. Bars share one scale.
+The highlighter with TypeScript, Python, Rust, CSS, JSON and GitHub Dark, minified and compressed with brotli.
 
 <div class="bars">
   <Raw html={sizeFigure} />
 </div>
 
-## Speed
+Hilite's language files are {meanRatio.toFixed(2)} times the size of Shiki's grammar JSON on average. Regular expressions make up most of each file, and converting them to JavaScript does not shrink them{dictionary ? `. With a shared brotli dictionary (${Math.round(dictionary.dictionaryBytes / 1024)} KB, served through HTTP compression dictionaries) the average drops to ${dictionary.heldOut.mean.toFixed(2)} when the dictionary was built from other languages, ${dictionary.inSample.mean.toFixed(2)} when it includes the language itself` : ''}. The savings above come from a smaller engine.
 
-A 67 KB JavaScript file, GitHub Dark, median of five fresh processes, run with Bun.
+## Speed on Node
+
+A 67 KB, 2,000 line JavaScript file with GitHub Dark, on Node {node.version}. Median of five fresh processes. Chrome and Edge run the same JavaScript engine as Node.
 
 <div class="bars">
-  <Raw html={speedFigure} />
+  <Raw html={nodeFigure} />
 </div>
 
-## Output equality
+## Speed on Bun
+
+The same file on Bun {bun.version}, which uses Safari's JavaScript engine.
+
+<div class="bars">
+  <Raw html={bunFigure} />
+</div>
+
+## Identical output
 
 The reference is Shiki with Oniguruma, fed the same grammars.
 
 <Raw html={accuracyTable} />
 
-## Targets
-
-What was asked for, and what happened, including the misses.
-
-<Raw html={gapTable} />
-
-Languages come out at {meanRatio.toFixed(2)} times the size of Shiki's grammar JSON on average, not half. The regular expressions are most of each file and they do not get smaller when converted{dictionary ? `. With a shared brotli dictionary (${Math.round(dictionary.dictionaryBytes / 1024)} KB, served through HTTP compression dictionaries) the average drops to ${dictionary.heldOut.mean.toFixed(2)} when the dictionary was built from other languages, ${dictionary.inSample.mean.toFixed(2)} when it includes the language itself` : ''}.
-
 ## Reproduce
+
+Clone the repo, then:
 
 ```shellscript
 bun install
-bun packages/compiler/src/cli-build.ts   # writes dist/langs, dist/themes, dist/report.json
-bun apps/bench/src/budgets.ts            # size budgets, exits 1 when one is exceeded
-bun apps/bench/src/diff-tokens.ts        # token match against Shiki + Oniguruma
-bun apps/bench/src/diff-html.ts          # HTML byte comparison
+bun run build && bun run build:package
+bun apps/bench/src/size.ts          # bundle sizes for Hilite
+bun apps/bench/src/compare.ts       # bundle sizes for the others
+bun apps/bench/src/speed-all.ts     # speed on Node and Bun
+bun apps/bench/src/diff-tokens.ts   # tokens against Shiki
+bun apps/bench/src/diff-html.ts     # HTML against Shiki
 ```

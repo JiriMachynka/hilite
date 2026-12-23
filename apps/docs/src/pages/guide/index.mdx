@@ -2,7 +2,7 @@
 layout: ../../layouts/Doc.astro
 ---
 
-import { build, byEngine, html, sizes } from '../../lib/data.ts'
+import { build, html, node, sizes } from '../../lib/data.ts'
 import { int, kb, ms } from '../../lib/html.ts'
 
 Hilite is a syntax highlighter. It runs the TextMate grammars and themes VS Code uses on the JavaScript regex engine, with every grammar converted to JavaScript ahead of time.
@@ -12,7 +12,7 @@ Hilite is a syntax highlighter. It runs the TextMate grammars and themes VS Code
 - **No WebAssembly.** The tokenizer is {kb(sizes.core.brotli)} KB brotli. Shiki with Oniguruma ships a wasm binary on top of its core.
 - **Only the languages on the page.** Each of the {build.languages.length} languages is its own module, so a bundler gives it its own chunk and the browser fetches it when needed.
 - **Same output.** HTML is byte for byte what Shiki writes in {int(html.ok)} of {int(html.all)} checks across every language. See [Compatibility](compat.html).
-- **Fast after the first call.** A 2,000 line file takes {ms(byEngine.hilite.warm)} warm and {ms(byEngine.hilite.first)} on a fresh process.
+- **Fast from the first call.** On Node, a 2,000 line file takes {ms(node.hilite.cold)} in a fresh process, loading included, and {ms(node.hilite.warm)} once warm. See [Benchmarks](../benchmarks.html).
 
 ## When it is not the right tool
 

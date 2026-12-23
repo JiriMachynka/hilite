@@ -52,9 +52,12 @@ html.dark .shiki span {
 
 ## Default color
 
-The first theme is written inline, so the block has color before any CSS loads. `defaultColor` changes that.
+The `light` theme is written inline, so the block has color before any CSS loads. `defaultColor` changes that.
 
 ```typescript title="default-color.ts"
+// Write the dark theme inline and keep light in a variable.
+await codeToHtml(code, { lang: 'ts', themes, defaultColor: 'dark' })
+
 // Only variables, no inline color: you pick the theme in CSS.
 await codeToHtml(code, { lang: 'ts', themes, defaultColor: false })
 
@@ -64,4 +67,6 @@ await codeToHtml(code, { lang: 'ts', themes, defaultColor: 'light-dark()' })
 
 ## More than two themes
 
-The keys of `themes` are free. A third theme named `contrast` gets `--shiki-contrast` and `--shiki-contrast-bg`.
+Add as many keys as you like. A third theme named `contrast` gets `--shiki-contrast` and `--shiki-contrast-bg`.
+
+If none of your keys is `light`, name the one to write inline with `defaultColor`, or pass `false`. Otherwise the call throws, as it does in Shiki.

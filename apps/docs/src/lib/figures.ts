@@ -1,14 +1,12 @@
 import {
   build,
-  byEngine,
+  bun,
   compare,
   html,
   langName,
-  meanRatio,
   mutation,
-  SHIKI,
+  node,
   sizes,
-  speed,
   themeDiff,
   themeLabel,
   tokens,
@@ -20,34 +18,19 @@ import { esc, int, kb, ms, table } from './html.ts'
 const barRow = (what: string, note: string, value: number, max: number, label: string, mine = false) =>
   `<div class="bar-row"><div class="what">${esc(what)}<small>${esc(note)}</small></div><div class="track"><div class="fill${mine ? ' mine' : ''}" style="width:${((value / max) * 100).toFixed(2)}%"></div><span class="val">${esc(label)}</span></div></div>`
 
-const hiliteKb = sizes.fiveLanguages.brotli / 1024
-export const sizeFigure = [
-  barRow('Shiki + Oniguruma', 'core, wasm and 5 languages', SHIKI.onigKb, SHIKI.onigKb, `${SHIKI.onigKb} KB`),
-  barRow('Shiki + JavaScript engine', 'core, engine and 5 languages', SHIKI.jsKb, SHIKI.onigKb, `${SHIKI.jsKb} KB`),
-  barRow(
-    'Hilite',
-    'tokenizer, renderer, 5 languages, theme',
-    hiliteKb,
-    SHIKI.onigKb,
-    `${hiliteKb.toFixed(1)} KB`,
-    true,
-  ),
-].join('')
+export const kbText = (bytes: number) => `${kb(bytes)} KB`
 
-const engines = ['hilite', 'onig', 'js'] as const
-const names = { hilite: 'Hilite', onig: 'Shiki + Oniguruma', js: 'Shiki + JavaScript engine' }
-const maxFirst = Math.max(...speed.map((s) => s.first))
-const maxWarm = Math.max(...speed.map((s) => s.warm))
-export const speedFigure =
-  `<p class="group-title">First run, fresh process</p>` +
-  engines
-    .map((e) => barRow(names[e], '', byEngine[e].first, maxFirst, ms(byEngine[e].first), e === 'hilite'))
-    .join('') +
-  `<p class="group-title">Warm run, same input again</p>` +
-  engines.map((e) => barRow(names[e], '', byEngine[e].warm, maxWarm, ms(byEngine[e].warm), e === 'hilite')).join('')
+const maxSize = compare.sizes.shikiOnig
+export const sizeFigure = [
+  barRow('Hilite', '', sizes.fiveLanguages.brotli, maxSize, kbText(sizes.fiveLanguages.brotli), true),
+  barRow('Shiki, precompiled', '', compare.sizes.shikiJsRaw, maxSize, kbText(compare.sizes.shikiJsRaw)),
+  barRow('Shiki, JS engine', '', compare.sizes.shikiJs, maxSize, kbText(compare.sizes.shikiJs)),
+  barRow('Shiki, Oniguruma', 'WebAssembly included', compare.sizes.shikiOnig, maxSize, kbText(compare.sizes.shikiOnig)),
+].join('')
 
 const engineCols = [
   ['hilite', 'Hilite'],
+  ['jsraw', 'Shiki, precompiled'],
   ['js', 'Shiki, JS engine'],
   ['onig', 'Shiki, Oniguruma'],
   ['starry', 'starry-night'],
@@ -55,16 +38,33 @@ const engineCols = [
   ['prism', 'Prism'],
 ] as const
 
+const speedBars = (title: string, pick: (key: (typeof engineCols)[number][0]) => number) => {
+  const rows = engineCols.slice(0, 4).map(([key, name]) => ({ key, name, value: pick(key) }))
+  const max = Math.max(...rows.map((r) => r.value))
+  return (
+    `<p class="group-title">${title}</p>` +
+    rows.map((r) => barRow(r.name, '', r.value, max, ms(r.value), r.key === 'hilite')).join('')
+  )
+}
+const speedFigure = (run: typeof node) =>
+  speedBars('First run, import included', (key) => run[key].cold) +
+  speedBars('Warm run, same input again', (key) => run[key].warm)
+export const nodeFigure = speedFigure(node)
+export const bunFigure = speedFigure(bun)
+
 type Cell = string | { text: string; rank: number }
 const rankRow = (label: string, cells: { text: string; rank: number }[]): [string, Cell[]] => [label, cells]
-export const kbText = (bytes: number) => `${kb(bytes)} KB`
 const best = (cells: Cell[]) => Math.min(...cells.map((c) => (typeof c === 'string' ? Infinity : c.rank)))
 
 const compareRows: [string, Cell[]][] = [
-  ['Grammars', ['TextMate', 'TextMate', 'TextMate', 'TextMate', 'Hand-written regexes', 'Hand-written regexes']],
+  [
+    'Grammars',
+    ['TextMate', 'TextMate', 'TextMate', 'TextMate', 'TextMate', 'Hand-written regexes', 'Hand-written regexes'],
+  ],
   [
     'Regex engine',
     [
+      'JavaScript, converted at build time',
       'JavaScript, converted at build time',
       'JavaScript, converted at run time',
       'Oniguruma in WebAssembly',
@@ -73,13 +73,14 @@ const compareRows: [string, Cell[]][] = [
       'JavaScript',
     ],
   ],
-  ['Needs WebAssembly', ['No', 'No', 'Yes', 'Yes', 'No', 'No']],
-  rankRow('Bundle, 5 languages (brotli)', [
-    { text: `${kbText(sizes.fiveLanguages.brotli)}, theme included`, rank: sizes.fiveLanguages.brotli },
-    { text: `${kbText(compare.sizes.shikiJs)}, theme included`, rank: compare.sizes.shikiJs },
-    { text: `${kbText(compare.sizes.shikiOnig)}, theme included`, rank: compare.sizes.shikiOnig },
+  ['Needs WebAssembly', ['No', 'No', 'No', 'Yes', 'Yes', 'No', 'No']],
+  rankRow('Bundle, 5 languages', [
+    { text: kbText(sizes.fiveLanguages.brotli), rank: sizes.fiveLanguages.brotli },
+    { text: kbText(compare.sizes.shikiJsRaw), rank: compare.sizes.shikiJsRaw },
+    { text: kbText(compare.sizes.shikiJs), rank: compare.sizes.shikiJs },
+    { text: kbText(compare.sizes.shikiOnig), rank: compare.sizes.shikiOnig },
     {
-      text: `${kbText(compare.sizes.starry)} + ${kbText(compare.sizes.starryWasm)} wasm`,
+      text: kbText(compare.sizes.starry + compare.sizes.starryWasm),
       rank: compare.sizes.starry + compare.sizes.starryWasm,
     },
     { text: kbText(compare.sizes.hljs), rank: compare.sizes.hljs },
@@ -87,15 +88,16 @@ const compareRows: [string, Cell[]][] = [
   ]),
   rankRow(
     '2,000 lines, first run',
-    engineCols.map(([key]) => ({ text: ms(byEngine[key].first), rank: byEngine[key].first })),
+    engineCols.map(([key]) => ({ text: ms(node[key].cold), rank: node[key].cold })),
   ),
   rankRow(
     '2,000 lines, warm',
-    engineCols.map(([key]) => ({ text: ms(byEngine[key].warm), rank: byEngine[key].warm })),
+    engineCols.map(([key]) => ({ text: ms(node[key].warm), rank: node[key].warm })),
   ),
   [
     'Languages',
     [
+      `${build.languages.length}`,
       `${build.languages.length}`,
       `${build.languages.length}`,
       `${build.languages.length}`,
@@ -110,36 +112,48 @@ const compareRows: [string, Cell[]][] = [
       `${build.themes.length}`,
       `${build.themes.length}`,
       `${build.themes.length}`,
+      `${build.themes.length}`,
       `${compare.inventory.starryThemes} CSS`,
       `${compare.inventory.hljsThemes} CSS`,
       `${compare.inventory.prismThemes} CSS`,
     ],
   ],
-  ['Uses VS Code themes', ['Yes', 'Yes', 'Yes', 'No', 'No', 'No']],
+  ['Uses VS Code themes', ['Yes', 'Yes', 'Yes', 'Yes', 'No', 'No', 'No']],
+  ['Diff, highlight and focus lines', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'Plugins']],
+  ['Terminal (ANSI) output', ['Built in', 'Add-on', 'Add-on', 'Add-on', 'No', 'No', 'No']],
   [
-    'Diff, highlight and focus lines',
-    ['Built in', '@shikijs/transformers', '@shikijs/transformers', 'No', 'No', 'Plugins'],
+    'HTML identical to Shiki',
+    [`${int(html.ok)} of ${int(html.all)}`, 'Reference', 'Reference', 'Reference', 'No', 'No', 'No'],
   ],
-  ['Terminal (ANSI) output', ['Built in', '@shikijs/cli', '@shikijs/cli', 'No', 'No', 'No']],
-  ['HTML identical to Shiki', [`${int(html.ok)} of ${int(html.all)}`, 'Reference', 'Reference', 'No', 'No', 'No']],
 ]
 
-export const comparisonTable = `<div class="table-scroll"><table class="compare"><thead><tr><th></th>${engineCols
-  .map(([key, name]) => `<th${key === 'hilite' ? ' class="us"' : ''}>${esc(name)}</th>`)
-  .join('')}</tr></thead><tbody>${compareRows
-  .map(([label, cells]) => {
-    const top = best(cells)
-    return `<tr><th scope="row">${esc(label)}</th>${cells
-      .map((cell, i) => {
-        const text = typeof cell === 'string' ? cell : cell.text
-        const win = typeof cell !== 'string' && cell.rank === top
-        return `<td class="${engineCols[i]?.[0] === 'hilite' ? 'us ' : ''}${win ? 'best' : ''}">${esc(text)}</td>`
-      })
-      .join('')}</tr>`
-  })
-  .join('')}</tbody></table></div>`
+const compareTable = (rows: [string, Cell[]][]) =>
+  `<div class="table-scroll"><table class="compare"><thead><tr><th></th>${engineCols
+    .map(([key, name]) => `<th${key === 'hilite' ? ' class="us"' : ''}>${esc(name)}</th>`)
+    .join('')}</tr></thead><tbody>${rows
+    .map(([label, cells]) => {
+      const top = best(cells)
+      return `<tr><th scope="row">${esc(label)}</th>${cells
+        .map((cell, i) => {
+          const text = typeof cell === 'string' ? cell : cell.text.replace(' ', '\u00a0')
+          const win = typeof cell !== 'string' && cell.rank === top
+          return `<td class="${engineCols[i]?.[0] === 'hilite' ? 'us ' : ''}${win ? 'best' : ''}">${esc(text)}</td>`
+        })
+        .join('')}</tr>`
+    })
+    .join('')}</tbody></table></div>`
+export const comparisonTable = compareTable(compareRows)
+// The landing keeps the rows a first-time reader decides on.
+const summaryRows = [
+  'Needs WebAssembly',
+  'Bundle, 5 languages',
+  '2,000 lines, first run',
+  '2,000 lines, warm',
+  'Uses VS Code themes',
+]
+export const comparisonSummary = compareTable(compareRows.filter(([label]) => summaryRows.includes(label)))
 const v = compare.inventory.versions
-export const comparisonNotes = `Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}. Speed is the 2,000 line JavaScript file, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh Bun processes. Sizes are minified and brotli-compressed with the same five languages; Prism, highlight.js and starry-night sizes leave out their CSS themes. Orange marks the best value in a row.`
+export const comparisonNotes = `Orange marks the best value in a row. Speed is a 2,000 line JavaScript file on Node ${node.version}, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh processes. The first run includes importing the library, the grammar and the theme. Sizes are minified and brotli-compressed with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme, starry-night includes its WebAssembly, and the CSS themes of starry-night, highlight.js and Prism are left out. Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}.`
 
 const accuracyRows: [string, string, string][] = [
   [
@@ -182,31 +196,6 @@ export const compatTable = table(
   ['Check', 'Result', 'Covers'],
   accuracyRows.map(([a, b, c]) => [esc(a), `<span class="num">${esc(b)}</span>`, esc(c)]),
 )
-
-const gaps: [string, string, string, string][] = [
-  ['Core runtime', 'under 10 KB', `${kb(sizes.core.brotli)} KB`, 'met'],
-  ['Five languages + theme', 'about 30 KB (25 to 40)', `${kb(sizes.fiveLanguages.brotli)} KB`, 'met'],
-  ["Average language vs Shiki's grammar JSON", 'half the size or less', `${meanRatio.toFixed(2)}x`, 'missed'],
-  [
-    'First run on the 2,000 line file',
-    'under 200 ms',
-    ms(byEngine.hilite.first),
-    byEngine.hilite.first < 200 ? 'met' : 'missed',
-  ],
-  [
-    'Warm run',
-    'no slower than Shiki + JS engine',
-    `${ms(byEngine.hilite.warm)} vs ${ms(byEngine.js.warm)}`,
-    byEngine.hilite.warm <= byEngine.js.warm ? 'met' : 'missed',
-  ],
-  ['Token match', '99% per language', `${((tokens.matched / tokens.tokens) * 100).toFixed(3)}% overall`, 'met'],
-]
-export const gapTable = `<table><thead><tr><th>Target</th><th>Asked for</th><th class="r">Measured</th><th></th></tr></thead><tbody>${gaps
-  .map(
-    ([a, b, c, d]) =>
-      `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td class="r">${esc(c)}</td><td>${d === 'missed' ? '<span class="miss">missed</span>' : 'met'}</td></tr>`,
-  )
-  .join('')}</tbody></table>`
 
 export const langList = build.languages
   .slice()
