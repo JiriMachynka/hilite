@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { compileLanguage, toModule } from '../src/build.ts'
+import { brotli, buildLanguages, compileLanguage, toModule } from '../src/build.ts'
 import { loadRegistry } from '../src/registry.ts'
 
 const registry = await loadRegistry()
@@ -34,3 +34,13 @@ test('no language compiles to regex syntax newer than Node 20', () => {
   }
   expect(found).toEqual([])
 }, 120_000)
+
+test('the report lists the size of each module next to its own name', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'hilite-build-'))
+  const { reports } = await buildLanguages({ out, languages: ['json', 'css', 'ini'] })
+  expect(reports.map((r) => r.name)).toEqual(['json', 'css', 'ini'])
+  for (const { name, brotli: size, shikiBrotli } of reports) {
+    expect(size).toBe(await brotli(readFileSync(join(out, `langs/${name}.js`))))
+    expect(shikiBrotli).toBe(await brotli(JSON.stringify(registry.sources.get(name)!.grammar)))
+  }
+})

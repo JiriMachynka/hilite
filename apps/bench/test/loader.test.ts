@@ -35,3 +35,25 @@ test('a language whose import failed is fetched again on the next call', async (
   await expect(loader.grammar('flaky')).rejects.toThrow('offline')
   expect(tokenize(await loader.grammar('flaky'), 'a')[0]).toHaveLength(1)
 })
+
+test('an embedded language is decoded when its rules are first needed', async () => {
+  const host = grammar('host', [
+    { match: 'x', name: 'x' },
+    { begin: '\\{', end: '\\}', patterns: [{ include: 'source.guest' }] },
+  ])
+  const guest = grammar('guest', [{ match: 'y', name: 'y' }])
+  const sources = createRegistry([host, guest].map((g) => ({ name: g.name, grammar: g, injectTo: [] })))
+  const blob = (name: string) => compileLanguage(sources, name).text
+  const [head] = blob('guest').split('\n')
+  const load = (guestBlob: string) =>
+    createLoader({
+      langs: { host: async () => ({ default: blob('host') }), guest: async () => ({ default: guestBlob }) },
+      deps: { host: ['guest'] },
+    }).grammar('host')
+
+  const broken = await load(`${head}\n`)
+  expect(tokenize(broken, 'x')[0]).toHaveLength(1)
+  expect(() => tokenize(broken, '{y}')).toThrow()
+  const scopes = tokenize(await load(blob('guest')), '{y}').flatMap((line) => line.flatMap((t) => t.scopeIds))
+  expect(scopes.map(scopeName)).toContain('y')
+})

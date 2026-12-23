@@ -26,7 +26,7 @@ interface Speed {
   engine: string
   /** Import to first HTML, in ms. */
   cold: number
-  /** The same input again, in ms. */
+  /** The same file with every line changed, in ms. */
   warm: number
 }
 const speed: { runtime: string; version: string; engines: Speed[] }[] = speedReport

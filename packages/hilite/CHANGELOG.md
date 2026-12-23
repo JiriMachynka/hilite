@@ -2,6 +2,15 @@
 
 What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hilite-js). While the version starts with `0.`, any release can include a breaking change. Those entries start with "Breaking" and say how to update.
 
+## Unreleased
+
+### Changed
+
+- Highlighting text again after an edit, or while it streams in, only costs the lines that changed. Hilite remembers up to about 20 MB of lines it has already highlighted.
+- The first highlight in Vue, Markdown and other languages that embed many languages is up to 2.5 times as fast, because an embedded language is only unpacked when the code uses it.
+- The first highlight in CSS on Bun is about ten times faster.
+- Rendering with a light and a dark theme is more than twice as fast.
+
 ## 0.1.1 (2026-12-23)
 
 ### Added

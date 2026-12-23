@@ -1,5 +1,5 @@
 import { Chars, Kind, KINDS, Mode, RULE_STRIDE, Slot } from './format.ts'
-import type { Conv, Lang, Regex } from './format.ts'
+import type { Conv, Lang, LangHead, Regex } from './format.ts'
 import { parseSelector } from './selector.ts'
 import { emptyScope, pushScope, scopeName } from './scopes.ts'
 import type { Scope } from './scopes.ts'
@@ -12,7 +12,12 @@ export interface Token {
 }
 
 export interface Registry {
-  langs: Map<string, Lang>
+  langs: Map<string, Source>
+}
+
+export interface Source {
+  head: LangHead
+  body: () => Lang
 }
 
 /** A language as seen from one root grammar: `$base` and rule caches belong to that root. */
@@ -82,6 +87,7 @@ export interface Grammar {
   linked: Map<string, Linked>
   bulks: Map<string, Bulk>
   regexes: Map<Conv, Compiled>
+  memo: Map<Frame | null, Memo>
 }
 
 // Capture indices are flat [start0, end0, start1, end1, ...] with -1 for groups that did not take part.
@@ -121,15 +127,15 @@ interface Hit {
 export const createRegistry = (): Registry => ({ langs: new Map() })
 
 export const addLang = (registry: Registry, lang: Lang) => {
-  registry.langs.set(lang.scope, lang)
+  registry.langs.set(lang.scope, { head: lang, body: () => lang })
 }
 
 const linkOf = (grammar: Grammar, scope: string) => {
   let linked = grammar.linked.get(scope)
   if (!linked) {
-    const lang = grammar.registry.langs.get(scope)
-    if (!lang) return undefined
-    grammar.linked.set(scope, (linked = { lang, grammar, rules: [] }))
+    const source = grammar.registry.langs.get(scope)
+    if (!source) return undefined
+    grammar.linked.set(scope, (linked = { lang: source.body(), grammar, rules: [] }))
   }
   return linked
 }
@@ -275,14 +281,15 @@ const foldsUnicode = /[^\0-\x7f]|\\u|\\x[89a-f]/i
 /** Unicode classes take most of the time to compile a pattern, and on an ASCII line their ASCII part says the same. */
 const compile = ({ src, fold, set }: Conv, flags: string, ascii: boolean) => {
   const unicode = `${fold ? 'i' : ''}${set ? 'v' : 'u'}`
-  if (!ascii || set || (fold ? foldsUnicode : needsUnicode).test(src)) return new RegExp(src, flags + unicode)
+  if (!ascii || (!set && (fold ? foldsUnicode : needsUnicode).test(src))) return new RegExp(src, flags + unicode)
   let inClass = false
-  const short = src.replace(/\\[pP]\{[^}]*\}|\\[^]|[[\]]/g, (part) => {
-    if (part.length > 2) return inClass ? asciiPart(part, unicode) : `[${asciiPart(part, unicode)}]`
+  const plain = set ? src.replace(/\[\^\\x00-\\x7F\]/gi, '[\\x80]') : src
+  const short = plain.replace(/\\[pP]\{[^}]*\}|\\[^]|[[\]]/g, (part) => {
+    if (part.length > 2) return inClass && !set ? asciiPart(part, unicode) : `[${asciiPart(part, unicode)}]`
     if (part.length === 1) inClass = part === '[' || (inClass && part !== ']')
     return part
   })
-  return new RegExp(short, fold ? `${flags}i` : flags)
+  return new RegExp(short, set ? flags + unicode : fold ? `${flags}i` : flags)
 }
 
 /** Runs a pattern at exactly `at`. `from` is where the search began, which is what `\G` refers to. */
@@ -417,7 +424,10 @@ const filledEdges = (rule: Rule, values: string[]) => {
   let edges = filled.get(key)
   if (!edges) {
     // The captured text is unbounded, so start over rather than grow forever.
-    if (filled.size >= 64) filled.clear()
+    if (filled.size >= 64) {
+      filled.clear()
+      rule.linked.grammar.memo.clear()
+    }
     filled.set(key, (edges = []))
   }
   return edges
@@ -742,6 +752,7 @@ const touch = (grammar: Grammar) => {
     const cold = warm.shift()!
     cold.bulks.clear()
     cold.regexes.clear()
+    cold.memo.clear()
     for (const linked of cold.linked.values())
       for (const rule of linked.rules) {
         if (!rule) continue
@@ -753,6 +764,51 @@ const touch = (grammar: Grammar) => {
   warm.push(grammar)
 }
 
+const REMEMBERED = 2_000_000
+let remembered = 0
+
+interface Memo {
+  lines: Map<string, LineResult>
+  kids: Frame[]
+}
+
+const memoOf = (grammar: Grammar, state: Frame | null) => {
+  let memo = grammar.memo.get(state)
+  if (!memo) grammar.memo.set(state, (memo = { lines: new Map(), kids: [] }))
+  return memo
+}
+
+const share = (grammar: Grammar, state: Frame) => {
+  const fresh: Frame[] = []
+  let shared: Frame | null = state
+  for (; shared && !grammar.memo.has(shared); shared = shared.parent) fresh.push(shared)
+  for (let next = fresh.pop(); next; next = fresh.pop()) {
+    const { rule, capturedEOL, nameScopes, contentScopes } = next
+    const values = next.endValues?.join('\0')
+    const { kids } = memoOf(grammar, shared)
+    let kid = kids.find(
+      (k) =>
+        k.rule === rule &&
+        k.capturedEOL === capturedEOL &&
+        k.nameScopes === nameScopes &&
+        k.contentScopes === contentScopes &&
+        k.endValues?.join('\0') === values,
+    )
+    if (!kid) {
+      if (kids.length >= 64) kids.length = 0
+      kids.push((kid = next))
+      kid.parent = shared
+    }
+    shared = kid
+  }
+  return shared!
+}
+
+const copyOf = ({ tokens, state }: LineResult): LineResult => ({
+  tokens: tokens.map(({ start, end, scopeIds }) => ({ start, end, scopeIds })),
+  state,
+})
+
 export const createGrammar = (registry: Registry, scope: string): Grammar | undefined => {
   const grammar: Grammar = {
     registry,
@@ -762,6 +818,7 @@ export const createGrammar = (registry: Registry, scope: string): Grammar | unde
     regexes: new Map(),
     injections: [],
     active: new WeakMap(),
+    memo: new Map(),
   }
   const linked = linkOf(grammar, scope)
   const root = linked && ruleAt(linked, linked.lang.exports['']!)
@@ -774,7 +831,7 @@ export const createGrammar = (registry: Registry, scope: string): Grammar | unde
     const rule = ruleAt(linked, id)
     if (rule) add(selector, rule)
   }
-  for (const other of registry.langs.values()) {
+  for (const { head: other } of registry.langs.values()) {
     if (!other.injectTo?.some((t) => scope === t || scope.startsWith(`${t}.`)) || !other.injectionSelector) continue
     const otherLinked = linkOf(grammar, other.scope)!
     const rule = ruleAt(otherLinked, other.exports['']!)
@@ -792,6 +849,9 @@ export interface LineResult {
 /** `timeLimit` is in milliseconds for this one line; once it passes, the rest of the line is left with the scopes reached so far. 0 turns it off. It is only checked between regex matches, so one catastrophically backtracking match is not interrupted: run untrusted input in a worker. */
 export const tokenizeLine = (grammar: Grammar, line: string, previous: Frame | null, timeLimit = 500): LineResult => {
   touch(grammar)
+  const { lines } = memoOf(grammar, previous)
+  const known = lines.get(line)
+  if (known) return copyOf(known)
   let stack = previous
   const isFirstLine = !previous
   if (stack) reset(stack)
@@ -801,22 +861,23 @@ export const tokenizeLine = (grammar: Grammar, line: string, previous: Frame | n
   }
   const text = `${line}\n`
   const out: LineTokens = { list: [], last: 0 }
-  stack = tokenizeString(
-    grammar,
-    text,
-    isFirstLine,
-    0,
-    stack,
-    out,
-    true,
-    timeLimit > 0 ? performance.now() + timeLimit : 0,
-  )
+  const deadline = timeLimit > 0 ? performance.now() + timeLimit : 0
+  stack = tokenizeString(grammar, text, isFirstLine, 0, stack, out, true, deadline)
 
   // Drop the token that only covers the appended newline and clip the rest to the real line.
   const { list } = out
   if (list.length > 0 && list[list.length - 1]!.start === line.length) list.pop()
   for (const token of list) if (token.end > line.length) token.end = line.length
-  return { tokens: list, state: stack }
+  if (deadline && performance.now() > deadline) return { tokens: list, state: stack }
+  const result = { tokens: list, state: share(grammar, stack) }
+  lines.set(text.slice(0, -1), copyOf(result))
+  remembered += line.length + 30
+  for (const { scopeIds } of list) remembered += scopeIds.length + 5
+  if (remembered > REMEMBERED) {
+    remembered = 0
+    for (const each of warm) each.memo.clear()
+  }
+  return result
 }
 
 export interface TokenizeOptions {

@@ -73,10 +73,13 @@ const fromStyled = (token: Styled): RenderToken => {
 
 const styleText = (style: [string, string][]) => style.map(([key, value]) => `${key}:${value}`).join(';')
 
+const spanTag = (style: string) => (style ? `<span style="${escapeAttr(style)}">` : '<span>')
+
 const openTag = (theme: Theme, attrs: Attrs) => {
   const color = colorOf(theme, attrs.fg)
-  const style = styleText([...(color ? [['color', color] satisfies [string, string]] : []), ...fontStyles(attrs.font)])
-  return style ? `<span style="${escapeAttr(style)}">` : '<span>'
+  return spanTag(
+    styleText([...(color ? [['color', color] satisfies [string, string]] : []), ...fontStyles(attrs.font)]),
+  )
 }
 
 /** A line in one theme that nothing else wants to edit goes straight to markup: the same steps as below, in one pass. */
@@ -103,32 +106,47 @@ const plainLine = (theme: Theme, line: string, tokens: Token[]) => {
 
 const COLOR_KEYS = ['color', 'background-color']
 
-/** Several themes share one tokenization: each token is cut wherever any theme starts a new one. */
-const align = (themes: Styled[][][]) => {
-  const out = themes.map((): Styled[][] => [])
-  for (let i = 0; i < themes[0]!.length; i++) {
-    const lines = themes.map((t) => t[i]!)
-    const outLines = out.map((t) => {
-      const line: Styled[] = []
-      t.push(line)
-      return line
+/** Several themes share one tokenization: each piece ends wherever any theme starts a new token. */
+const eachPiece = (lines: Styled[][], visit: (content: string, offset: number, parts: Styled[]) => void) => {
+  const index = lines.map(() => 0)
+  const used = lines.map(() => 0)
+  const parts = lines.map((line) => line[0]!)
+  while (parts.every(Boolean)) {
+    const size = Math.min(...parts.map((part, n) => part.content.length - used[n]!))
+    const start = used[0]!
+    visit(parts[0]!.content.slice(start, start + size), parts[0]!.offset + start, parts)
+    parts.forEach((part, n) => {
+      used[n]! += size
+      if (used[n]! < part.content.length) return
+      used[n] = 0
+      parts[n] = lines[n]![++index[n]!]!
     })
-    const index = lines.map(() => 0)
-    const current = lines.map((l) => l[0])
-    while (current.every(Boolean)) {
-      const min = Math.min(...current.map((t) => t!.content.length))
-      current.forEach((token, n) => {
-        if (token!.content.length === min) {
-          outLines[n]!.push(token!)
-          current[n] = lines[n]![++index[n]!]
-        } else {
-          outLines[n]!.push({ ...token!, content: token!.content.slice(0, min) })
-          current[n] = { ...token!, content: token!.content.slice(min), offset: token!.offset + min }
-        }
-      })
-    }
   }
-  return out
+}
+
+interface Tags {
+  next: Map<Attrs, Tags>
+  open?: string
+}
+
+const plainLines = (lines: Styled[][], tags: Tags, styleOf: (parts: Styled[]) => [string, string][]) => {
+  let html = ''
+  let carry = ''
+  let open = ''
+  eachPiece(lines, (content, _, parts) => {
+    let tag = tags
+    for (const { attrs } of parts) {
+      let next = tag.next.get(attrs)
+      if (!next) tag.next.set(attrs, (next = { next: new Map() }))
+      tag = next
+    }
+    open = tag.open ??= spanTag(styleText(styleOf(parts)))
+    carry += content
+    if (whitespace.test(content)) return
+    html += `${open}${escapeText(carry)}</span>`
+    carry = ''
+  })
+  return carry ? `${html}${open}${carry}</span>` : html
 }
 
 const styleObject = (token: Styled) => {
@@ -158,6 +176,7 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
   let renderLines: RenderToken[][] = []
   let body: string | undefined
   const transformers = options.transformers ?? []
+  const direct = transformers.length === 0 && !options.classMode
 
   if (options.themes) {
     const defaultColor = options.defaultColor === undefined ? 'light' : options.defaultColor
@@ -172,32 +191,41 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
       )
     entries.sort(([a], [b]) => (a === defaultColor ? -1 : b === defaultColor ? 1 : 0))
     const order = entries.map(([name]) => name)
-    const styled = align(
-      entries.map(([, theme]) => lines.map((line, i) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? [])))),
-    )
     const keyName = (idx: number, key: string) =>
       prefix + order[idx] + (key === 'color' ? '' : key === 'background-color' ? '-bg' : `-${key}`)
-    renderLines = styled[0]!.map((line, lineIndex) =>
-      line.map((token, tokenIndex) => {
-        const variants = styled.map((t) => styleObject(t[lineIndex]![tokenIndex]!))
-        const keys = new Set(variants.flatMap((v) => Object.keys(v)))
-        const merged: [string, string][] = []
-        variants.forEach((variant, idx) => {
-          for (const key of keys) {
-            const value = variant[key] || 'inherit'
-            if (idx === 0 && defaultColor && COLOR_KEYS.includes(key)) {
-              if (defaultColor === 'light-dark()' && variants.length > 1) {
-                const light = variants[order.indexOf('light')]![key] || 'inherit'
-                const dark = variants[order.indexOf('dark')]![key] || 'inherit'
-                merged.push([key, `light-dark(${light}, ${dark})`])
-                if (rendering === 'css-vars') merged.push([keyName(idx, key), value])
-              } else merged.push([key, value])
-            } else if (rendering === 'css-vars') merged.push([keyName(idx, key), value])
-          }
-        })
-        return { content: token.content, offset: token.offset, style: merged, classes: [], font: 0 }
-      }),
+    const styleOf = (parts: Styled[]) => {
+      const variants = parts.map(styleObject)
+      const keys = new Set(variants.flatMap((v) => Object.keys(v)))
+      const merged: [string, string][] = []
+      variants.forEach((variant, idx) => {
+        for (const key of keys) {
+          const value = variant[key] || 'inherit'
+          if (idx === 0 && defaultColor && COLOR_KEYS.includes(key)) {
+            if (defaultColor === 'light-dark()' && variants.length > 1) {
+              const light = variants[order.indexOf('light')]![key] || 'inherit'
+              const dark = variants[order.indexOf('dark')]![key] || 'inherit'
+              merged.push([key, `light-dark(${light}, ${dark})`])
+              if (rendering === 'css-vars') merged.push([keyName(idx, key), value])
+            } else merged.push([key, value])
+          } else if (rendering === 'css-vars') merged.push([keyName(idx, key), value])
+        }
+      })
+      return merged
+    }
+    const styled = lines.map((line, i) =>
+      entries.map(([, theme]) => (line === '' ? [] : styleLine(theme, line, tokens[i] ?? []))),
     )
+    if (direct) {
+      const tags: Tags = { next: new Map() }
+      body = styled.map((line) => `<span class="line">${plainLines(line, tags, styleOf)}</span>`).join('\n')
+    } else
+      renderLines = styled.map((line) => {
+        const out: RenderToken[] = []
+        eachPiece(line, (content, offset, parts) => {
+          out.push({ content, offset, style: styleOf(parts), classes: [], font: 0 })
+        })
+        return out
+      })
     const rootColors = (which: 'fg' | 'bg') =>
       entries
         .map(([name, theme], idx) => {
@@ -220,7 +248,7 @@ export const renderHtml = (code: string, tokens: Token[][], options: HtmlOptions
     preStyle = defaultColor ? `background-color:${bg};color:${fg}` : [fg, bg].join(';')
   } else {
     const theme = options.theme!
-    if (transformers.length === 0 && !options.classMode)
+    if (direct)
       body = lines
         .map((line, i) => `<span class="line">${line === '' ? '' : plainLine(theme, line, tokens[i] ?? [])}</span>`)
         .join('\n')

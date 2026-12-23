@@ -1,19 +1,19 @@
 {
   "core": {
-    "bytes": 14154,
-    "brotli": 5776
+    "bytes": 15238,
+    "brotli": 6151
   },
   "render": {
-    "bytes": 12265,
-    "brotli": 4886
+    "bytes": 12487,
+    "brotli": 5028
   },
   "coreAndRender": {
-    "bytes": 26394,
-    "brotli": 10286
+    "bytes": 27701,
+    "brotli": 10753
   },
   "fiveLanguages": {
-    "bytes": 217973,
-    "brotli": 40887,
+    "bytes": 219280,
+    "brotli": 41430,
     "languages": 5,
     "theme": 712
   },

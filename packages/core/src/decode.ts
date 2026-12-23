@@ -1,16 +1,9 @@
 import { Chars, FIELDS, Mode, RULE_STRIDE, Slot } from './format.ts'
-import type { Cap, CharSet, Conv, Lang, Regex } from './format.ts'
+import type { Cap, CharSet, Conv, Lang, LangHead, Regex } from './format.ts'
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'
 
-interface Header {
-  scope: string
-  deps: string[]
-  externals: [string, string][]
-  exports: Record<string, number>
-  injections: [string, number][]
-  injectTo?: string[]
-  injectionSelector?: string
+interface Header extends LangHead {
   names: number
   convs: number
 }
@@ -18,6 +11,8 @@ interface Header {
 const zeros = (n: number) => Array.from({ length: n }, () => 0)
 
 const unzig = (n: number) => (n >>> 1) ^ -(n & 1)
+
+export const headOf = (text: string): LangHead => JSON.parse(text.slice(0, text.indexOf('\n')))
 
 export const decode = (text: string): Lang => {
   const lines = text.split('\n')

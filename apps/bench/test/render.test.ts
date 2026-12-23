@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { compileTheme, createRegistry } from '@hilite/compiler'
 import { createTheme, renderHtml } from '@hilite/render'
-import type { Transformer } from '@hilite/render'
+import type { HtmlOptions, Transformer } from '@hilite/render'
 import { createHighlighterCore } from 'shiki/core'
 import type { ThemeRegistrationRaw } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
@@ -261,4 +261,36 @@ test('array scope entries are single selectors even when they contain a comma', 
   const html = renderHtml(code, tokens, { theme: createTheme(compileTheme(odd)) }).html
   expect(html).toBe(shikiHtml(highlighter, code, { lang: 'demo', theme: 'odd' }))
   expect(html).toContain('font-weight:bold')
+})
+
+test('several themes give the same html with and without a transformer in between', () => {
+  const themes = { light: lightTheme, dark: darkTheme }
+  const variants: HtmlOptions[] = [
+    { themes },
+    { themes, defaultColor: false },
+    { themes, defaultColor: 'light-dark()' },
+    { themes, colorsRendering: 'none' },
+    { themes: { ...themes, dim: darkTheme } },
+    { themes: { light: lightTheme } },
+  ]
+  for (const options of variants)
+    expect(renderHtml(code, tokens, options).html).toBe(
+      renderHtml(code, tokens, { ...options, transformers: [{}] }).html,
+    )
+})
+
+test('tokens given to a transformer with several themes say where they are in the line', () => {
+  let seen = 0
+  const look: Transformer = {
+    tokens: (lines) => {
+      code.split('\n').forEach((line, n) => {
+        for (const { content, offset } of lines[n]!) {
+          expect(line.slice(offset, offset + content.length)).toBe(content)
+          seen++
+        }
+      })
+    },
+  }
+  renderHtml(code, tokens, { themes: { light: lightTheme, dark: darkTheme }, transformers: [look] })
+  expect(seen).toBeGreaterThan(10)
 })

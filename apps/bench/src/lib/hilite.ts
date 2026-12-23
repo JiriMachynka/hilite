@@ -33,6 +33,7 @@ export const hiliteFrom = (registry: Sources, lang: string, bundle = bundleOf(re
     })
   }
   return {
+    grammar,
     tokens,
     tokenize: (code: string) =>
       tokens(code).map((line) => line.map((t) => ({ start: t.start, end: t.end, scopes: t.scopeIds.map(scopeName) }))),

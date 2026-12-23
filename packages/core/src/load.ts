@@ -1,5 +1,6 @@
-import { decode } from './decode.ts'
-import { addLang, createGrammar, createRegistry } from './tokenizer.ts'
+import { decode, headOf } from './decode.ts'
+import { createGrammar, createRegistry } from './tokenizer.ts'
+import type { Lang } from './format.ts'
 import type { Grammar } from './tokenizer.ts'
 
 interface LangModule {
@@ -46,9 +47,11 @@ export const createLoader = ({ langs, deps = {}, aliases = {} }: LoaderOptions) 
       const blobs = await Promise.all(needed.map(text))
       needed.forEach((member, index) => {
         if (scopes.has(member)) return
-        const lang = decode(blobs[index]!)
-        scopes.set(member, lang.scope)
-        addLang(registry, lang)
+        const blob = blobs[index]!
+        const head = headOf(blob)
+        let lang: Lang | undefined
+        scopes.set(member, head.scope)
+        registry.langs.set(head.scope, { head, body: () => (lang ??= decode(blob)) })
       })
       grammar = createGrammar(registry, scopes.get(name)!)!
       grammars.set(name, grammar)

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { compileLanguage, createRegistry as createSources } from '@hilite/compiler'
 import { addLang, createGrammar, createRegistry, decode, scopeName, tokenizeLine } from '@hilite/core'
+import { hiliteFrom } from '../src/lib/hilite.ts'
 import { both, grammar } from './helpers.ts'
 import type { Inline } from './helpers.ts'
 
@@ -503,3 +504,17 @@ test('of two injections that match at the same place the first one wins', () =>
     ],
     'abc x ab',
   ))
+
+test('class sets read an ASCII line without Unicode classes and still match the same', async () => {
+  const sets = grammar('sets', [
+    { match: '[\\p{L}&&[^\\p{Lu}]]+', name: 'small' },
+    { match: '(?i)[\\p{L}&&[b-k]][^\\x00-\\x7F]?', name: 'folded' },
+    { match: '[\\p{Nd}&&[^\\p{L}]]|[\\p{Mn}&&\\p{M}]', name: 'digit' },
+  ])
+  await same([sets], 'abC kK 12 - _\nabé ÉK k\u212a 1\u0301 -\nabC kK 12')
+  const { grammar: g } = hiliteFrom(createSources([{ name: 'sets', grammar: sets, injectTo: [] }]), 'sets')
+  tokenizeLine(g, 'abC kK 12', null)
+  const used = [...g.regexes.values()].flat().filter((regex) => regex?.unicodeSets)
+  expect(used.length).toBeGreaterThan(0)
+  for (const regex of used) expect(regex!.source).not.toMatch(/\\p\{|\^\\x00/i)
+})

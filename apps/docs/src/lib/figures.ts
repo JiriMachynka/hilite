@@ -49,7 +49,7 @@ const speedBars = (title: string, pick: (key: Engine) => number) => {
 }
 const speedFigure = (run: typeof node) =>
   speedBars('First run, import included', (key) => run[key].cold) +
-  speedBars('Warm run, same input again', (key) => run[key].warm)
+  speedBars('Warm run, every line changed', (key) => run[key].warm)
 export const nodeFigure = speedFigure(node)
 export const bunFigure = speedFigure(bun)
 
@@ -193,7 +193,7 @@ export const speedRows = engineCols
   .sort((a, b) => a.warm - b.warm)
 export const timesFaster = Math.floor(Math.min(node.jsraw.warm, node.js.warm, node.onig.warm) / node.hilite.warm)
 const v = compare.inventory.versions
-export const comparisonNotes = `An orange underline marks the best value in a row. Speed is a 2,000 line JavaScript file on Node ${node.version}, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh processes. The warm run repeats the same input. The first run includes importing the library, the grammar and the theme. Sizes are minified and brotli-compressed with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme, starry-night includes its WebAssembly, and the CSS themes of starry-night, highlight.js and Prism are left out. Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}.`
+export const comparisonNotes = `An orange underline marks the best value in a row. Speed is a 2,000 line JavaScript file on Node ${node.version}, each library's own HTML output (starry-night through hast-util-to-html), median of five fresh processes. The warm run highlights the file again with every line changed. The first run includes importing the library, the grammar and the theme. Sizes are minified and brotli-compressed with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme, starry-night includes its WebAssembly, and the CSS themes of starry-night, highlight.js and Prism are left out. Versions: Shiki ${v.shiki}, highlight.js ${v['highlight.js']}, Prism ${v.prismjs}, starry-night ${v['@wooorm/starry-night']}.`
 
 const accuracyRows: [string, string, string][] = [
   [

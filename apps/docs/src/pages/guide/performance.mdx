@@ -17,6 +17,10 @@ The eight most recently used languages keep their compiled expressions. A ninth 
 
 On a server, highlight a small sample of your most used languages at startup, so the first request does not wait for it.
 
+## Edits and streams
+
+Hilite remembers lines it has already highlighted. When you highlight the whole text again after an edit, or while an answer streams in, only the changed lines cost time. All languages share about 20 MB for this, and it starts over when that is full.
+
 ## Tokenize once
 
 Tokens do not depend on the theme. When you render the same code in several themes, tokenize once and call `renderHtml` per theme, as in the low-level example. Passing `themes` to `codeToHtml` does this for you.

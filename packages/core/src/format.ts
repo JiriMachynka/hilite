@@ -98,20 +98,11 @@ export interface Regex {
   refs: boolean
 }
 
-export interface Lang {
+export interface LangHead {
   /** Root scope name, e.g. `source.ts`. */
   scope: string
   /** Scope names of languages this one includes rules from. */
   deps: string[]
-  names: string[]
-  regexes: Regex[]
-  convs: Conv[]
-  /** Flat rule records, id `n` starts at `n * RULE_STRIDE`; record 0 is unused. */
-  rules: number[]
-  /** Child rule lists. Entry 0 is the empty list. */
-  lists: number[][]
-  /** Capture tables indexed by group number; null where a group has no rule. Entry 0 is empty. */
-  caps: (Cap | null)[][]
   /** Negative ids in rules/lists point here: `-(i + 1)` -> [scopeName, repositoryName]. */
   externals: [string, string][]
   /** Repository name -> rule id; `''` is the grammar itself. */
@@ -121,4 +112,16 @@ export interface Lang {
   /** Set on injection grammars. */
   injectTo?: string[]
   injectionSelector?: string
+}
+
+export interface Lang extends LangHead {
+  names: string[]
+  regexes: Regex[]
+  convs: Conv[]
+  /** Flat rule records, id `n` starts at `n * RULE_STRIDE`; record 0 is unused. */
+  rules: number[]
+  /** Child rule lists. Entry 0 is the empty list. */
+  lists: number[][]
+  /** Capture tables indexed by group number; null where a group has no rule. Entry 0 is empty. */
+  caps: (Cap | null)[][]
 }

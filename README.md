@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/hilite-js"><img alt="npm" src="https://img.shields.io/npm/v/hilite-js?color=f5683d&labelColor=0e1218"></a>
   <a href="https://www.npmjs.com/package/hilite-js"><img alt="downloads" src="https://img.shields.io/npm/dm/hilite-js?color=f5683d&labelColor=0e1218"></a>
-  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-5.6%20KB%20brotli-f5683d?labelColor=0e1218">
+  <img alt="tokenizer size" src="https://img.shields.io/badge/tokenizer-6.0%20KB%20brotli-f5683d?labelColor=0e1218">
   <img alt="no WebAssembly" src="https://img.shields.io/badge/WebAssembly-none-f5683d?labelColor=0e1218">
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/npm/l/hilite-js?color=f5683d&labelColor=0e1218"></a>
 </p>
@@ -21,7 +21,7 @@
 
 Syntax highlighting with the grammars VS Code uses, with no WebAssembly.
 
-Hilite runs TextMate grammars on the JavaScript regex engine. Languages are compiled ahead of time. The browser loads a 5.6 KB tokenizer and only the languages on the page.
+Hilite runs TextMate grammars on the JavaScript regex engine. Languages are compiled ahead of time. The browser loads a 6.0 KB tokenizer and only the languages on the page.
 
 ## Install
 
@@ -67,21 +67,21 @@ Everything below comes from scripts in `apps/bench`, run on one machine. The [be
 
 |                    | Grammars             | WebAssembly | 5 languages | Node, first run | Node, warm | Bun, first run | Bun, warm |
 | ------------------ | -------------------- | ----------- | ----------: | --------------: | ---------: | -------------: | --------: |
-| Hilite             | TextMate             | no          |     39.9 KB |           94 ms |      11 ms |          44 ms |     12 ms |
-| Shiki, precompiled | TextMate             | no          |     65.8 KB |          224 ms |      92 ms |         921 ms |     89 ms |
-| Shiki, JS engine   | TextMate             | no          |     79.6 KB |          260 ms |      90 ms |         958 ms |     86 ms |
-| Shiki, Oniguruma   | TextMate             | yes         |    210.9 KB |          280 ms |      89 ms |         279 ms |     82 ms |
-| starry-night       | TextMate             | yes         |    168.9 KB |          311 ms |      67 ms |         239 ms |     62 ms |
-| highlight.js       | hand-written regexes | no          |     15.7 KB |           32 ms |      16 ms |          28 ms |     15 ms |
+| Hilite             | TextMate             | no          |     40.5 KB |           88 ms |      12 ms |          38 ms |     13 ms |
+| Shiki, precompiled | TextMate             | no          |     65.8 KB |          228 ms |      95 ms |         927 ms |     87 ms |
+| Shiki, JS engine   | TextMate             | no          |     79.6 KB |          257 ms |      94 ms |         959 ms |     90 ms |
+| Shiki, Oniguruma   | TextMate             | yes         |    210.9 KB |          283 ms |      87 ms |         257 ms |     82 ms |
+| starry-night       | TextMate             | yes         |    168.9 KB |          299 ms |      69 ms |         242 ms |     69 ms |
+| highlight.js       | hand-written regexes | no          |     15.7 KB |           31 ms |      16 ms |          25 ms |     14 ms |
 | Prism              | hand-written regexes | no          |      8.4 KB |           20 ms |      11 ms |          14 ms |      8 ms |
 
 - **Size** is minified and brotli-compressed, with TypeScript, Python, Rust, CSS and JSON. Hilite and Shiki include one theme. starry-night includes its WebAssembly. CSS themes for the last three are left out.
-- **Speed** is a 67 KB, 2,000-line JavaScript file, median of five fresh processes on Node 26.4.0 and Bun 1.4.5. The first run includes importing the library, the grammar and the theme.
+- **Speed** is a 67 KB, 2,000-line JavaScript file, median of five fresh processes on Node 26.4.0 and Bun 1.4.5. The first run includes importing the library, the grammar and the theme. The warm run highlights the file again with every line changed.
 - **Versions:** Shiki 4.5.0, highlight.js 11.12.0, Prism 1.30.0, starry-night 3.11.0.
 
 Of the highlighters that use TextMate grammars, Hilite is the smallest and the fastest. Prism and highlight.js are smaller and quicker on the first run, with simpler grammars. Once warm, Hilite is about as fast as they are: ahead on some languages, behind on others.
 
-The Hilite tokenizer alone is 5.6 KB, and 10.0 KB with the renderer. The average language file is the same size as Shiki's grammar JSON (1.01 times): regular expressions are most of each file, and converting them to JavaScript does not shrink them. The whole bundle is smaller because the engine is.
+The Hilite tokenizer alone is 6.0 KB, and 10.5 KB with the renderer. The average language file is the same size as Shiki's grammar JSON (1.01 times): regular expressions are most of each file, and converting them to JavaScript does not shrink them. The whole bundle is smaller because the engine is.
 
 Reproduce with `bun apps/bench/src/size.ts`, `compare.ts` and `speed-all.ts`.
 

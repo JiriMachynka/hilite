@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { brotliCompressSync, gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { brotliCompress, gzipSync } from 'node:zlib'
 import { grammars } from 'tm-grammars'
 import { compileGrammar } from './compile.ts'
 import { encode } from './encode.ts'
@@ -42,8 +43,9 @@ export interface LangReport {
   deps: string[]
 }
 
-export const brotli = (data: string | Uint8Array) =>
-  brotliCompressSync(typeof data === 'string' ? Buffer.from(data) : Buffer.from(data)).length
+const compress = promisify(brotliCompress)
+export const brotli = async (data: string | Uint8Array) =>
+  (await compress(typeof data === 'string' ? Buffer.from(data) : Buffer.from(data))).length
 
 const escapeUnits = (run: string) =>
   run
@@ -85,10 +87,9 @@ export const buildLanguages = async (options: BuildOptions) => {
   const names = options.languages ?? [...registry.sources.keys()].sort()
   const dir = join(options.out, 'langs')
   mkdirSync(dir, { recursive: true })
-  const reports: LangReport[] = []
   const texts = new Map<string, string>()
 
-  for (const name of names) {
+  const report = async (name: string): Promise<LangReport> => {
     const { lang, failures, text } = compileLanguage(registry, name)
     const module = toModule(text)
     writeFileSync(join(dir, `${name}.js`), module)
@@ -96,7 +97,9 @@ export const buildLanguages = async (options: BuildOptions) => {
     texts.set(name, text)
     const source = registry.sources.get(name)!
     const listed = grammars.find((g) => g.name === name)
-    reports.push({
+    const size = brotli(module)
+    const shikiSize = brotli(JSON.stringify(source.grammar))
+    return {
       name,
       displayName: listed?.displayName ?? spelledOut(name),
       aliases: listed?.aliases ?? [],
@@ -109,11 +112,12 @@ export const buildLanguages = async (options: BuildOptions) => {
       clipConvs: lang.convs.filter((c) => c.mode === 2).length,
       chars: module.length,
       gzip: gzipSync(Buffer.from(module), { level: 9 }).length,
-      brotli: brotli(module),
-      shikiBrotli: brotli(JSON.stringify(source.grammar)),
+      brotli: await size,
+      shikiBrotli: await shikiSize,
       deps: bundleOf(registry, name).filter((member) => member !== name),
-    })
+    }
   }
+  const reports = await Promise.all(names.map(report))
 
   const aliases: Record<string, string> = {}
   for (const info of grammars) for (const alias of info.aliases ?? []) aliases[alias] = info.name
@@ -167,8 +171,8 @@ export const buildThemes = async (options: BuildOptions) => {
       displayName: info.displayName,
       type: info.type,
       chars: module.length,
-      brotli: brotli(module),
-      shikiBrotli: brotli(JSON.stringify(raw)),
+      brotli: await brotli(module),
+      shikiBrotli: await brotli(JSON.stringify(raw)),
     })
   }
   writeFileSync(
