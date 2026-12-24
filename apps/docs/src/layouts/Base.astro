@@ -33,7 +33,9 @@ const umamiId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID
     <title>{title}</title>
     <meta name="description" content={description} />
     {missing ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <link rel="icon" href={to('favicon.ico')} sizes="32x32" />
     <link rel="icon" href={to('icon.svg')} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={to('apple-touch-icon.png')} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Hilite" />
     <meta property="og:title" content={title} />
