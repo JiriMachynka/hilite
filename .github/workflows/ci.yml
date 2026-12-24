@@ -56,3 +56,15 @@ jobs:
           bun apps/bench/src/engine-tokens.mjs > bun.txt
           node apps/bench/src/engine-tokens.mjs > node.txt
           diff bun.txt node.txt
+
+  deploy:
+    needs: [check, node]
+    if: github.event_name == 'push'
+    runs-on: instabox-medium
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/deploy
