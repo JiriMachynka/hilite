@@ -89,7 +89,7 @@
     },
     "packages/hilite": {
       "name": "hilite-js",
-      "version": "0.1.1",
+      "version": "0.1.2",
     },
     "packages/render": {
       "name": "@hilite/render",

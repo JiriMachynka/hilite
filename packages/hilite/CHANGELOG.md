@@ -2,7 +2,7 @@
 
 What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hilite-js). While the version starts with `0.`, any release can include a breaking change. Those entries start with "Breaking" and say how to update.
 
-## Unreleased
+## 0.1.2 (2026-12-24)
 
 ### Changed
 
