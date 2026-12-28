@@ -6,13 +6,31 @@ import { heavyFigure, heavyFrom, langGroups, smallLanguages, smallUnder } from '
 
 <Doc>
   <p>
-    {build.languages.length} languages, each in its own file. {smallLanguages} of them are under {smallUnder / 1024} KB. Sizes are after brotli.
+    {build.languages.length} languages, each in its own file. {smallLanguages} of them are under {smallUnder / 1024} KB.
+    Sizes are after brotli.
   </p>
   <div class="find">
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-      <circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" />
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+    >
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3.5 3.5" />
     </svg>
-    <input id="find" type="search" placeholder="Find a language or an alias" aria-label="Find a language or an alias" autocomplete="off" spellcheck="false" />
+    <input
+      id="find"
+      type="search"
+      placeholder="Find a language or an alias"
+      aria-label="Find a language or an alias"
+      autocomplete="off"
+      spellcheck="false"
+    />
   </div>
   <p class="find-count" id="find-count" role="status"></p>
   <section id="heavy">
@@ -25,8 +43,8 @@ import { heavyFigure, heavyFrom, langGroups, smallLanguages, smallUnder } from '
   <section id="all">
     <h2>A to Z</h2>
     <p class="note">
-      Kilobytes per file, orange from {heavyFrom / 1024} KB up. A language that includes others, such as Markdown, Vue or HTML, loads them
-      as well. Each name opens the playground in that language.
+      Kilobytes per file, orange from {heavyFrom / 1024} KB up. A language that includes others, such as Markdown, Vue
+      or HTML, loads them as well. Each name opens the playground in that language.
     </p>
     <div class="langs" set:html={langGroups} />
   </section>

@@ -10,7 +10,10 @@ const headings = [
 ---
 
 <Doc headings={headings}>
-  <p>The heavy work happens when the package is built. The browser gets one compact file per language and a small scanner.</p>
+  <p>
+    The heavy work happens when the package is built. The browser gets one compact file per language and a small
+    scanner.
+  </p>
 
   <h2 id="at-build-time">At build time</h2>
   <ol class="pipeline">
@@ -25,11 +28,9 @@ const headings = [
         <strong>Convert</strong>
         <p>
           Each regex is rewritten from Oniguruma to JavaScript.{' '}
-          {
-            failedPatterns
-              ? `${int(totalPatterns - failedPatterns)} of ${int(totalPatterns)} convert.`
-              : `All ${int(totalPatterns)} convert.`
-          }
+          {failedPatterns
+            ? `${int(totalPatterns - failedPatterns)} of ${int(totalPatterns)} convert.`
+            : `All ${int(totalPatterns)} convert.`}
         </p>
       </div>
     </li>

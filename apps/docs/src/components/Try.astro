@@ -29,12 +29,16 @@ const result = await highlightWith(
   <div>
     <h3>You write</h3>
     <div class="panel editor">
-      <span class="name"><Fragment set:html={langIcon(lang)} />{title}<span class="hint">Editable</span></span>
+      <span class="name">
+        <Fragment set:html={langIcon(lang)} />
+        {title}
+        <span class="hint">Editable</span>
+      </span>
       <div class="editor-code">
         <div class="editor-src" aria-hidden="true" set:html={source} />
-        <textarea spellcheck="false" autocapitalize="off" aria-label={`Edit ${title}; the output updates as you type`}
-          >{code}</textarea
-        >
+        <textarea spellcheck="false" autocapitalize="off" aria-label={`Edit ${title}; the output updates as you type`}>{
+          code
+        }</textarea>
       </div>
     </div>
   </div>

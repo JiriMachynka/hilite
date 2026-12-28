@@ -3,7 +3,17 @@ import { notationDiff } from '@hilite/render'
 import Install from '../components/Install.astro'
 import Raw from '../components/Raw.astro'
 import Base from '../layouts/Base.astro'
-import { build, html as htmlChecks, langInfo, node, sizes, themeDiff, themeInfo, themeLabel, transformers } from '../lib/data.ts'
+import {
+  build,
+  html as htmlChecks,
+  langInfo,
+  node,
+  sizes,
+  themeDiff,
+  themeInfo,
+  themeLabel,
+  transformers,
+} from '../lib/data.ts'
 import { byName, speedRows, timesFaster } from '../lib/figures.ts'
 import { bytesWithEmbeds, codeTheme, demo, dualHighlight, highlight, themeStripe } from '../lib/highlight.ts'
 import { int, kb, ms } from '../lib/html.ts'
@@ -30,7 +40,10 @@ const html = await codeToHtml(code, {
   themes: { light: 'github-light', dark: 'github-dark' },
 })`
 const proof: [string, string][] = [
-  [`${int(htmlChecks.ok)} of ${int(htmlChecks.all)}`, 'HTML outputs are byte for byte the same, class and variable names aside'],
+  [
+    `${int(htmlChecks.ok)} of ${int(htmlChecks.all)}`,
+    'HTML outputs are byte for byte the same, class and variable names aside',
+  ],
   [`${int(themeDiff.ok)} of ${int(themeDiff.all)}`, 'theme renders match, alone and in pairs'],
   [
     `${int(transformers.notation.ok)} of ${int(transformers.notation.all)}`,
@@ -95,9 +108,13 @@ const structuredData = {
 <Base title="Hilite: TextMate highlighting without the WebAssembly" description={description}>
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   <section class="hero-wrap">
-    <div class="hero-bg" aria-hidden="true"><div class="dome"></div></div>
+    <div class="hero-bg" aria-hidden="true">
+      <div class="dome"></div>
+    </div>
     <div class="wrap hero">
-      <h1>VS Code's grammars on a <mark>{kb(sizes.core.brotli)} KB</mark> tokenizer.</h1>
+      <h1>
+        VS Code's grammars on a <mark>{kb(sizes.core.brotli)} KB</mark> tokenizer.
+      </h1>
       <div class="hero-row">
         <p class="lede">
           Hilite highlights code with the TextMate grammars and themes VS Code uses. Every language is compiled to
@@ -107,9 +124,12 @@ const structuredData = {
         <div class="hero-act">
           <Install />
           <div class="actions">
-            <a class="btn solid" href="guide/index.html">Read the guide</a><a class="btn line" href="playground.html"
-              >Open the playground</a
-            >
+            <a class="btn solid" href="guide/index.html">
+              Read the guide
+            </a>
+            <a class="btn line" href="playground.html">
+              Open the playground
+            </a>
           </div>
         </div>
       </div>
@@ -117,43 +137,39 @@ const structuredData = {
         <div class="stage-edit">
           <div class="stage-bar">
             <div class="stage-chips" role="group" aria-label="Language">
-              {
-                heroLangs.map((l, i) => (
-                  <button
-                    type="button"
-                    class="chip"
-                    data-lang={l.name}
-                    data-bytes={bytesWithEmbeds(l.name)}
-                    aria-pressed={String(i === 0)}
-                  >
-                    {l.displayName}
-                  </button>
-                ))
-              }
+              {heroLangs.map((l, i) => (
+                <button
+                  type="button"
+                  class="chip"
+                  data-lang={l.name}
+                  data-bytes={bytesWithEmbeds(l.name)}
+                  aria-pressed={String(i === 0)}
+                >
+                  {l.displayName}
+                </button>
+              ))}
             </div>
             <span class="stage-stat" role="status"></span>
           </div>
           <div class="stage-code">
             <div class="stage-out" aria-hidden="true" set:html={stageHtml} />
-            <textarea class="stage-in" spellcheck="false" aria-label="Edit this code and watch it highlight" rows="9"
-              >{stageSample}</textarea
-            >
+            <textarea class="stage-in" spellcheck="false" aria-label="Edit this code and watch it highlight" rows="9">{
+              stageSample
+            }</textarea>
           </div>
           <div class="stage-bar foot">
             <div class="stage-chips" role="group" aria-label="Theme">
-              {
-                stageThemes.map((t, i) => (
-                  <button
-                    type="button"
-                    class="chip"
-                    data-theme={t}
-                    data-bytes={themeBytes(t)}
-                    aria-pressed={String(i === 0)}
-                  >
-                    {themeLabel(t)}
-                  </button>
-                ))
-              }
+              {stageThemes.map((t, i) => (
+                <button
+                  type="button"
+                  class="chip"
+                  data-theme={t}
+                  data-bytes={themeBytes(t)}
+                  aria-pressed={String(i === 0)}
+                >
+                  {themeLabel(t)}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -161,19 +177,25 @@ const structuredData = {
           <h2>All this editor needs</h2>
           <div class="stack">
             <div class="block lang" data-block="lang" style={`--bytes:${bytesWithEmbeds('typescript')}`}>
-              <span>TypeScript</span><b>{kb(bytesWithEmbeds('typescript'))} KB</b>
+              <span>TypeScript</span>
+              <b>{kb(bytesWithEmbeds('typescript'))} KB</b>
             </div>
             <div class="block core" style={`--bytes:${sizes.core.brotli}`}>
-              <span>Tokenizer</span><b>{kb(sizes.core.brotli)} KB</b>
+              <span>Tokenizer</span>
+              <b>{kb(sizes.core.brotli)} KB</b>
             </div>
             <div class="block render" style={`--bytes:${rendererBytes}`}>
-              <span>Renderer</span><b>{kb(rendererBytes)} KB</b>
+              <span>Renderer</span>
+              <b>{kb(rendererBytes)} KB</b>
             </div>
             <div class="block theme" data-block="theme" style={`--bytes:${themeBytes('github-dark')}`}></div>
           </div>
           <p class="stack-note" aria-live="polite">
-            The thin line is the theme: <b>{themeLabel('github-dark')}, {kb(themeBytes('github-dark'))} KB</b>.
-            Everything is drawn to one scale.
+            The thin line is the theme:{' '}
+            <b>
+              {themeLabel('github-dark')}, {kb(themeBytes('github-dark'))} KB
+            </b>
+            . Everything is drawn to one scale.
           </p>
         </div>
       </div>
@@ -188,26 +210,28 @@ const structuredData = {
       </p>
       <table class="race">
         <thead>
-          <tr><th scope="col">Library</th><th scope="col">Warm run, to scale</th><th scope="col">First run</th></tr>
+          <tr>
+            <th scope="col">Library</th>
+            <th scope="col">Warm run, to scale</th>
+            <th scope="col">First run</th>
+          </tr>
         </thead>
         <tbody>
-          {
-            speedRows.map((r) => (
-              <tr class:list={[r.mine && 'mine']}>
-                <th scope="row">
-                  {r.name}
-                  {r.note && <small>{r.note}</small>}
-                </th>
-                <td>
-                  <div class="race-bar">
-                    <span style={`--w:${((r.warm / slowest) * 100).toFixed(2)}`} />
-                    <b>{ms(r.warm)}</b>
-                  </div>
-                </td>
-                <td>{ms(r.cold)}</td>
-              </tr>
-            ))
-          }
+          {speedRows.map((r) => (
+            <tr class:list={[r.mine && 'mine']}>
+              <th scope="row">
+                {r.name}
+                {r.note && <small>{r.note}</small>}
+              </th>
+              <td>
+                <div class="race-bar">
+                  <span style={`--w:${((r.warm / slowest) * 100).toFixed(2)}`} />
+                  <b>{ms(r.warm)}</b>
+                </div>
+              </td>
+              <td>{ms(r.cold)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <p class="say after">
@@ -222,22 +246,22 @@ const structuredData = {
         read some Rust.
       </p>
       <ul class="specimen">
-        {
-          picked.map((l) => (
-            <li class:list={[!onPhone.includes(l.displayName) && 'desktop-only']}>
-              <a
-                href={`playground.html?lang=${l.name}`}
-                class:list={[l.name === 'rust' && 'marked']}
-                style={`--s:${scale(l.brotli)}`}
-              >
-                {l.displayName}
-                <small>{kb(l.brotli)} KB</small>
-              </a>
-            </li>
-          ))
-        }
+        {picked.map((l) => (
+          <li class:list={[!onPhone.includes(l.displayName) && 'desktop-only']}>
+            <a
+              href={`playground.html?lang=${l.name}`}
+              class:list={[l.name === 'rust' && 'marked']}
+              style={`--s:${scale(l.brotli)}`}
+            >
+              {l.displayName}
+              <small>{kb(l.brotli)} KB</small>
+            </a>
+          </li>
+        ))}
       </ul>
-      <p class="say after"><a href="languages.html">All {build.languages.length} languages</a></p>
+      <p class="say after">
+        <a href="languages.html">All {build.languages.length} languages</a>
+      </p>
     </section>
     <section class="sect">
       <h2>{build.themes.length} themes, light and dark in one pass</h2>
@@ -246,41 +270,42 @@ const structuredData = {
         markup. <a href="guide/dual-themes.html">Dual themes</a>
       </p>
       <a class="stripes" href="themes.html" aria-label={`See all ${build.themes.length} themes`}>
-        {
-          stripes.map((s) => (
-            <span style={`background:${s.bg}`}>
-              {s.colors.map((c) => (
-                <i style={`background:${c}`} />
-              ))}
-            </span>
-          ))
-        }
+        {stripes.map((s) => (
+          <span style={`background:${s.bg}`}>
+            {s.colors.map((c) => (
+              <i style={`background:${c}`} />
+            ))}
+          </span>
+        ))}
       </a>
       <div class="panel split" data-split>
         <span class="name">
           <select class="chip" data-side="light" aria-label="Light theme">
-            {
-              lightThemes.map((t) => (
-                <option value={t.name} selected={t.name === 'github-light'}>
-                  {t.displayName}
-                </option>
-              ))
-            }
+            {lightThemes.map((t) => (
+              <option value={t.name} selected={t.name === 'github-light'}>
+                {t.displayName}
+              </option>
+            ))}
           </select>
           <select class="chip" data-side="dark" aria-label="Dark theme">
-            {
-              darkThemes.map((t) => (
-                <option value={t.name} selected={t.name === 'github-dark'}>
-                  {t.displayName}
-                </option>
-              ))
-            }
+            {darkThemes.map((t) => (
+              <option value={t.name} selected={t.name === 'github-dark'}>
+                {t.displayName}
+              </option>
+            ))}
           </select>
         </span>
         <div class="split-code">
           <div class="half" set:html={dualHtml} />
           <div class="half dark" aria-hidden="true" set:html={dualHtml} />
-          <input type="range" class="split-range" min="0" max="100" value="50" aria-label="Divider between light and dark" />
+          <input
+            type="range"
+            class="split-range"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Divider between light and dark"
+          />
         </div>
       </div>
     </section>
@@ -289,19 +314,18 @@ const structuredData = {
       <div class="switch">
         <Raw html={demo(dropSource, [notationDiff()], 'highlight.ts')} />
         <ul class="proof">
-          {
-            proof.map(([n, t]) => (
-              <li>
-                <strong>{n}</strong>
-                <span>{t}</span>
-              </li>
-            ))
-          }
+          {proof.map(([n, t]) => (
+            <li>
+              <strong>{n}</strong>
+              <span>{t}</span>
+            </li>
+          ))}
         </ul>
       </div>
       <p class="say after">
         The function names, the common options and the markup are Shiki's, and its themes work as they are. In your CSS,
-        rename <code>.shiki</code> to <code>.hilite</code> and <code>--shiki-</code> to <code>--hilite-</code>. <a href="guide/migrate.html">Migrate from Shiki</a>
+        rename <code>.shiki</code> to <code>.hilite</code> and <code>--shiki-</code> to <code>--hilite-</code>.{' '}
+        <a href="guide/migrate.html">Migrate from Shiki</a>
       </p>
     </section>
   </div>

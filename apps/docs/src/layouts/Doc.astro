@@ -26,54 +26,52 @@ const outline =
 ---
 
 <Base title={`${doc.title} | Hilite`} description={doc.description} outline={outline}>
-  {
-    inDocs ? (
-      <article class="doc">
-        <p class="crumb">{sectionOf(path)}</p>
-        <h1>{doc.title}</h1>
-        {outline.length > 1 && (
-          <details class="toc">
-            <summary>
-              On this page
-              <Chevron />
-            </summary>
-            <ul>
-              {outline.map((o) => (
-                <li>
-                  <a href={`#${o.id}`}>{o.text}</a>
-                </li>
-              ))}
-            </ul>
-          </details>
+  {inDocs ? (
+    <article class="doc">
+      <p class="crumb">{sectionOf(path)}</p>
+      <h1>{doc.title}</h1>
+      {outline.length > 1 && (
+        <details class="toc">
+          <summary>
+            On this page
+            <Chevron />
+          </summary>
+          <ul>
+            {outline.map((o) => (
+              <li>
+                <a href={`#${o.id}`}>{o.text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <slot />
+      <nav class="pager" aria-label="Pages">
+        {prev ? (
+          <a class="prev" href={prev.href}>
+            <small>Previous</small>
+            {prev.label}
+          </a>
+        ) : (
+          <span />
         )}
-        <slot />
-        <nav class="pager" aria-label="Pages">
-          {prev ? (
-            <a class="prev" href={prev.href}>
-              <small>Previous</small>
-              {prev.label}
-            </a>
-          ) : (
-            <span />
-          )}
-          {next ? (
-            <a class="next" href={next.href}>
-              <small>Next</small>
-              {next.label}
-            </a>
-          ) : (
-            <span />
-          )}
-        </nav>
-      </article>
-    ) : (
-      <>
-        <div class="wrap page-head">
-          <h1>{doc.title}</h1>
-          <slot name="head" />
-        </div>
-        <slot />
-      </>
-    )
-  }
+        {next ? (
+          <a class="next" href={next.href}>
+            <small>Next</small>
+            {next.label}
+          </a>
+        ) : (
+          <span />
+        )}
+      </nav>
+    </article>
+  ) : (
+    <>
+      <div class="wrap page-head">
+        <h1>{doc.title}</h1>
+        <slot name="head" />
+      </div>
+      <slot />
+    </>
+  )}
 </Base>

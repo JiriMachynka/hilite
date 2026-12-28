@@ -15,7 +15,9 @@ const spanHtml = (await highlight('html', span.replace('>const', '>\nconst'))).r
 const lang = langInfo.get('typescript')!
 ---
 
-<p class="pipeline-lead">Follow <code>const</code> from <code>{code}</code> through each step.</p>
+<p class="pipeline-lead">
+  Follow <code>const</code> from <code>{code}</code> through each step.
+</p>
 <ol class="pipeline">
   <li>
     <div class="pipeline-text">
@@ -30,11 +32,17 @@ const lang = langInfo.get('typescript')!
   <li>
     <div class="pipeline-text">
       <strong>Tokenize</strong>
-      <p>The grammar splits each line into tokens, each with a scope stack. <code>codeToTokens</code> stops here.</p>
+      <p>
+        The grammar splits each line into tokens, each with a scope stack. <code>codeToTokens</code> stops here.
+      </p>
     </div>
     <div class="artifact">
-      <span class="from">'{token.text}', characters {token.start}–{token.end}</span>
-      {token.scopes.map((scope, i) => <span class:list={['to', 'scope', { inner: i === token.scopes.length - 1 }]}>{scope}</span>)}
+      <span class="from">
+        '{token.text}', characters {token.start}–{token.end}
+      </span>
+      {token.scopes.map((scope, i) => (
+        <span class:list={['to', 'scope', { inner: i === token.scopes.length - 1 }]}>{scope}</span>
+      ))}
     </div>
   </li>
   <li>
@@ -44,7 +52,10 @@ const lang = langInfo.get('typescript')!
     </div>
     <div class="artifact">
       <span class="from">{token.scopes.at(-1)}</span>
-      <span class="to"><span class="swatch" style={`background:${token.color}`}></span>{token.color}, GitHub Dark</span>
+      <span class="to">
+        <span class="swatch" style={`background:${token.color}`}></span>
+        {token.color}, GitHub Dark
+      </span>
     </div>
   </li>
   <li>

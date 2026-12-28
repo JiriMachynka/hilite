@@ -11,7 +11,9 @@ import { dropdownHtml } from '../lib/figures.ts'
   <div class="wrap">
     <div class="play">
       <div class="play-bar">
-        <Fragment set:html={dropdownHtml('lang', 'Language', `Search ${build.languages.length} languages`, 'typescript')} />
+        <Fragment
+          set:html={dropdownHtml('lang', 'Language', `Search ${build.languages.length} languages`, 'typescript')}
+        />
         <Fragment set:html={dropdownHtml('theme', 'Theme', `Search ${build.themes.length} themes`, 'github-dark')} />
         <p class="play-stat" id="play-stat" role="status"></p>
       </div>
@@ -26,7 +28,8 @@ import { dropdownHtml } from '../lib/figures.ts'
             autocapitalize="off"
             autocomplete="off"
             wrap="off"
-            aria-label="Code to highlight"></textarea>
+            aria-label="Code to highlight"
+          ></textarea>
         </div>
       </div>
       <section class="play-at" aria-labelledby="play-at-title">
@@ -34,7 +37,9 @@ import { dropdownHtml } from '../lib/figures.ts'
         <div id="play-at"></div>
       </section>
     </div>
-    <noscript><p>The playground needs JavaScript.</p></noscript>
+    <noscript>
+      <p>The playground needs JavaScript.</p>
+    </noscript>
   </div>
 </Doc>
 
