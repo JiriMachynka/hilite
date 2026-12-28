@@ -1,6 +1,6 @@
 {
   "name": "hilite-js",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Syntax highlighting with the TextMate grammars and themes VS Code uses, on the JavaScript regex engine. No WebAssembly.",
   "keywords": [
     "highlight",
