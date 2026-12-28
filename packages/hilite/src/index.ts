@@ -25,3 +25,4 @@ export const codeToRendered = (...args: Parameters<Highlighter['codeToRendered']
   highlighter().codeToRendered(...args)
 export const codeToAnsi = (...args: Parameters<Highlighter['codeToAnsi']>) => highlighter().codeToAnsi(...args)
 export const codeToTokens = (...args: Parameters<Highlighter['codeToTokens']>) => highlighter().codeToTokens(...args)
+export const preload = (...args: Parameters<Highlighter['preload']>) => highlighter().preload(...args)

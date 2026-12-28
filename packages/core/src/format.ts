@@ -89,6 +89,18 @@ export interface Conv {
   later: number[]
   /** Oniguruma group -> JS groups, only when atomic/possessive emulation shuffled them. */
   map?: number[][]
+  tails?: Tail[]
+  eats?: CharSet
+  whole?: Conv
+}
+
+export const SPACE = '\\p{space}*'
+
+export const refersBack = /(?<!\\)(?:\\\\)*\\(?:[1-9]|k<)/
+
+export interface Tail {
+  conv: Conv
+  led: boolean
 }
 
 export interface Regex {

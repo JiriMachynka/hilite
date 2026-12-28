@@ -1,6 +1,6 @@
 import { Kind, RULE_STRIDE, Slot } from '@hilite/core/format'
 import type { Cap, Lang } from '@hilite/core/format'
-import { createRegexPool } from './regex-pool.ts'
+import { createRegexPool, hasBackReference } from './regex-pool.ts'
 import type { RawCaptures, RawGrammar, RawRule } from './grammar.ts'
 
 interface Include {
@@ -96,9 +96,12 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
     return id
   }
 
+  const numbered = (captures: RawCaptures | undefined) =>
+    Object.entries(captures ?? {}).filter(([key, capture]) => capture && /^\d+$/.test(key))
+
   const compileCaptures = (captures: RawCaptures | undefined, repository: Repository) => {
     if (!captures) return null
-    const entries = Object.entries(captures).filter(([key, capture]) => capture && /^\d+$/.test(key))
+    const entries = numbered(captures)
     const table: (Cap | null)[] = Array.from(
       { length: Math.max(-1, ...entries.map(([key]) => parseInt(key, 10))) + 1 },
       () => null,
@@ -109,6 +112,15 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
     }
     return table
   }
+
+  const readsOf = (captures: RawCaptures | undefined, ...names: (string | undefined)[]) => {
+    const used = numbered(captures)
+    const texts = [...names, ...used.flatMap(([, capture]) => [capture.name, capture.contentName])]
+    if (texts.some((text) => text && /\$\d|\$\{\d/.test(text))) return Infinity
+    return Math.max(0, ...used.map(([key]) => parseInt(key, 10)))
+  }
+  const beginReads = (desc: RawRule, captures: RawCaptures | undefined, closing: string | undefined) =>
+    closing && hasBackReference.test(closing) ? Infinity : readsOf(captures, desc.name, desc.contentName)
 
   const compileRule = (desc: RawRule, repository: Repository): number => {
     const known = idOf.get(desc)
@@ -131,7 +143,7 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
       drafts[id] = {
         ...base,
         kind: Kind.Match,
-        regex: pool.add(desc.match, false),
+        regex: pool.add(desc.match, false, readsOf(desc.captures, desc.name)),
         caps: compileCaptures(desc.captures, repository),
       }
     } else if (typeof desc.begin === 'undefined') {
@@ -146,8 +158,8 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
       drafts[id] = {
         ...base,
         kind: Kind.BeginWhile,
-        regex: pool.add(desc.begin, false),
-        regex2: pool.add(desc.while, true),
+        regex: pool.add(desc.begin, false, beginReads(desc, desc.beginCaptures ?? desc.captures, desc.while)),
+        regex2: pool.add(desc.while, true, readsOf(desc.whileCaptures ?? desc.captures)),
         caps,
         caps2,
         patterns: compiled.ids,
@@ -160,8 +172,8 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
       drafts[id] = {
         ...base,
         kind: Kind.BeginEnd,
-        regex: pool.add(desc.begin, false),
-        regex2: pool.add(desc.end ? desc.end : '￿', true),
+        regex: pool.add(desc.begin, false, beginReads(desc, desc.beginCaptures ?? desc.captures, desc.end)),
+        regex2: pool.add(desc.end ? desc.end : '￿', true, readsOf(desc.endCaptures ?? desc.captures)),
         caps,
         caps2,
         patterns: compiled.ids,
@@ -281,7 +293,7 @@ export const compileGrammar = (grammar: RawGrammar, context: CompileContext) => 
     deps: [...new Set(externals.map(([scope]) => scope))].filter((scope) => scope !== '$base'),
     names,
     regexes: pool.regexes,
-    convs: pool.convs,
+    convs: pool.split(),
     rules,
     lists,
     caps,

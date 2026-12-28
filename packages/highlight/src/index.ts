@@ -1,4 +1,4 @@
-import { createLoader, tokenize } from '@hilite/core'
+import { createLoader, tokenize, warmUp } from '@hilite/core'
 import type { LoaderOptions, TokenizeOptions } from '@hilite/core'
 import { createTheme, renderAnsi, renderHtml } from '@hilite/render'
 import type { HtmlOptions, Rendered, Theme, ThemeData } from '@hilite/render'
@@ -67,7 +67,17 @@ export const createHighlighter = <L extends string, T extends string>(options: H
     })
   }
 
+  let preloading = Promise.resolve()
+  const preload = (lang: L) => {
+    const run = async () => {
+      const grammar = await loader.grammar(lang)
+      while (!warmUp(grammar, 4)) await new Promise((resolve) => setTimeout(resolve))
+    }
+    return (preloading = preloading.then(run, run))
+  }
+
   return {
+    preload,
     codeToTokens,
     codeToRendered,
     codeToHtml: async (code: string, opts: CodeToHtmlOptions<L, T>) => (await codeToRendered(code, opts)).html,

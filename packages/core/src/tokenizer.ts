@@ -1,4 +1,4 @@
-import { Chars, Kind, KINDS, Mode, RULE_STRIDE, Slot } from './format.ts'
+import { Chars, Kind, KINDS, Mode, RULE_STRIDE, SPACE, Slot, refersBack } from './format.ts'
 import type { Conv, Lang, LangHead, Regex } from './format.ts'
 import { parseSelector } from './selector.ts'
 import { emptyScope, pushScope, scopeName } from './scopes.ts'
@@ -88,6 +88,7 @@ export interface Grammar {
   bulks: Map<string, Bulk>
   regexes: Map<Conv, Compiled>
   memo: Map<Frame | null, Memo>
+  warmed: number
 }
 
 // Capture indices are flat [start0, end0, start1, end1, ...] with -1 for groups that did not take part.
@@ -105,6 +106,9 @@ interface Alt {
   conv: Conv
   captures: boolean
   regexes: Compiled
+  led?: boolean
+  tails?: Alt[]
+  whole?: Alt
 }
 
 /** The child patterns of a rule. Rules with the same children share one. */
@@ -251,10 +255,21 @@ const toIndices = (found: RegExpIndicesArray, conv: Conv, shift: number): Indice
   return out
 }
 
+const wholeOf = (conv: Conv): Conv => ({
+  ...conv,
+  src: `${conv.src}(?=${conv.tails!.map((tail) => (tail.led ? SPACE : '') + tail.conv.src).join('|')})`,
+  tails: undefined,
+})
+
 const altOf = (grammar: Grammar, rule: Rule | null, conv: Conv, captures: boolean): Alt => {
   let regexes = grammar.regexes.get(conv)
   if (!regexes) grammar.regexes.set(conv, (regexes = []))
-  return { rule, conv, captures, regexes }
+  const alt: Alt = { rule, conv, captures, regexes }
+  if (conv.tails) {
+    alt.tails = conv.tails.map((tail) => ({ ...altOf(grammar, null, tail.conv, false), led: tail.led }))
+    alt.whole = altOf(grammar, rule, (conv.whole ??= wholeOf(conv)), captures)
+  }
+  return alt
 }
 
 const asciiText = String.fromCharCode(...Array(128).keys())
@@ -279,7 +294,10 @@ const needsUnicode = /\\u\{|[\ud800-\udfff]/
 const foldsUnicode = /[^\0-\x7f]|\\u|\\x[89a-f]/i
 
 /** Unicode classes take most of the time to compile a pattern, and on an ASCII line their ASCII part says the same. */
-const compile = ({ src, fold, set }: Conv, flags: string, ascii: boolean) => {
+const compile = ({ src, fold, set }: Conv, captures: boolean, ascii: boolean) => {
+  const flags = captures ? 'dy' : 'y'
+  if (!captures && !refersBack.test(src))
+    src = src.replace(/\\[^]|\[(?:\\[^]|[^\]])*\]|\((?!\?)/g, (part) => (part === '(' ? '(?:' : part))
   const unicode = `${fold ? 'i' : ''}${set ? 'v' : 'u'}`
   if (!ascii || (!set && (fold ? foldsUnicode : needsUnicode).test(src))) return new RegExp(src, flags + unicode)
   let inClass = false
@@ -292,8 +310,32 @@ const compile = ({ src, fold, set }: Conv, flags: string, ascii: boolean) => {
   return new RegExp(short, set ? flags + unicode : fold ? `${flags}i` : flags)
 }
 
+const regexOf = ({ conv, regexes, captures }: Alt, ascii: boolean) => {
+  const kind = captures ? 1 : 0
+  // The full version works on any line, so an ASCII line uses it when it is there already.
+  return (regexes[ascii ? kind + 2 : kind] ??= (ascii && regexes[kind]) || compile(conv, captures, ascii))
+}
+
+const space = new RegExp(SPACE, 'uy')
+
+const follows = (tails: Alt[], line: Line, at: number) => {
+  space.lastIndex = at
+  space.test(line.text)
+  const spaced = space.lastIndex
+  for (const tail of tails) {
+    const from = tail.led ? spaced : at
+    if (!tail.conv.first[line.kinds[from + 1]!]) continue
+    const re = regexOf(tail, line.ascii)
+    re.lastIndex = from
+    if (re.test(line.text)) return true
+  }
+  return false
+}
+
 /** Runs a pattern at exactly `at`. `from` is where the search began, which is what `\G` refers to. */
-const runAt = ({ conv, captures, regexes }: Alt, line: Line, at: number, from: number): Indices | null => {
+const runAt = (alt: Alt, line: Line, at: number, from: number): Indices | null => {
+  const { conv, captures, tails, whole } = alt
+  if (whole?.regexes.length) return runAt(whole, line, at, from)
   let { text } = line
   let shift = 0
   if (conv.mode !== Mode.Search) {
@@ -303,14 +345,14 @@ const runAt = ({ conv, captures, regexes }: Alt, line: Line, at: number, from: n
       shift = from
     } else if (at !== from) return null
   }
-  const kind = captures ? 1 : 0
-  // The full version works on any line, so an ASCII line uses it when it is there already.
-  const re = (regexes[line.ascii ? kind + 2 : kind] ??=
-    (line.ascii && regexes[kind]) || compile(conv, captures ? 'dy' : 'y', line.ascii))
+  const re = regexOf(alt, line.ascii)
   re.lastIndex = at
-  if (!captures) return re.test(text) ? [at + shift, re.lastIndex + shift] : null
-  const found = re.exec(text)
-  return found && toIndices(found.indices!, conv, shift)
+  const found = captures ? re.exec(text) : re.test(text)
+  if (!found) return null
+  const end = re.lastIndex
+  if (tails && !follows(tails, line, end))
+    return conv.eats![line.kinds[end + 1]!] ? runAt(whole!, line, at, from) : null
+  return found === true ? [at + shift, end + shift] : toIndices(found.indices!, conv, shift)
 }
 
 const none: Alt[] = []
@@ -389,18 +431,18 @@ const scan = (
   return null
 }
 
+const beginOf = (grammar: Grammar, leaf: Rule, anchors: number) => {
+  leaf.caps ??= captureTable(leaf, Slot.Caps)
+  const captures = hasEntries(leaf.caps) || leaf.nameDynamic || leaf.contentDynamic || Boolean(leaf.regex2?.refs)
+  return altOf(grammar, leaf, convOf(leaf.regex!, leaf.linked, anchors), captures)
+}
+
 const bulkFor = (grammar: Grammar, owner: Rule, anchors: number) => {
   const leaves = leavesOf(owner)
   const key = `${anchors}${leaves.map((leaf) => `${leaf.linked.lang.scope}:${leaf.id}`).join()}`
   let bulk = grammar.bulks.get(key)
   if (!bulk) {
-    const alts: Alt[] = []
-    for (const leaf of leaves) {
-      if (!leaf.regex) continue
-      leaf.caps ??= captureTable(leaf, Slot.Caps)
-      const captures = hasEntries(leaf.caps) || leaf.nameDynamic || leaf.contentDynamic || Boolean(leaf.regex2?.refs)
-      alts.push(altOf(grammar, leaf, convOf(leaf.regex, leaf.linked, anchors), captures))
-    }
+    const alts = leaves.filter((leaf) => leaf.regex).map((leaf) => beginOf(grammar, leaf, anchors))
     grammar.bulks.set(key, (bulk = { alts, starting: [] }))
   }
   return bulk
@@ -753,6 +795,7 @@ const touch = (grammar: Grammar) => {
     cold.bulks.clear()
     cold.regexes.clear()
     cold.memo.clear()
+    cold.warmed = 1
     for (const linked of cold.linked.values())
       for (const rule of linked.rules) {
         if (!rule) continue
@@ -819,6 +862,7 @@ export const createGrammar = (registry: Registry, scope: string): Grammar | unde
     injections: [],
     active: new WeakMap(),
     memo: new Map(),
+    warmed: 1,
   }
   const linked = linkOf(grammar, scope)
   const root = linked && ruleAt(linked, linked.lang.exports['']!)
@@ -839,6 +883,31 @@ export const createGrammar = (registry: Registry, scope: string): Grammar | unde
   }
   grammar.injections.sort((a, b) => a.priority - b.priority)
   return grammar
+}
+
+const heat = (alt: Alt) => {
+  if (!alt.regexes[alt.captures ? 3 : 2]) {
+    const re = regexOf(alt, true)
+    re.test('\n')
+    re.lastIndex = 0
+    re.test('\n')
+  }
+  alt.tails?.forEach(heat)
+}
+
+export const warmUp = (grammar: Grammar, budget: number) => {
+  touch(grammar)
+  const { linked } = grammar.root!
+  const until = performance.now() + budget
+  for (const rules = linked.lang.rules.length / RULE_STRIDE; grammar.warmed < rules; grammar.warmed++) {
+    if (performance.now() > until) return false
+    const rule = ruleAt(linked, grammar.warmed)!
+    for (let anchors = 0; anchors < 4; anchors++) {
+      if (rule.regex && anchors < rule.regex.conv.length) heat(beginOf(grammar, rule, anchors))
+      if (rule.regex2 && !rule.regex2.refs) heat(edgeFor(grammar, rule, rule.edges, null, anchors))
+    }
+  }
+  return true
 }
 
 export interface LineResult {

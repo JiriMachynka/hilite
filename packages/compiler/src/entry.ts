@@ -1,5 +1,5 @@
 import { Chars, KINDS } from '@hilite/core/format'
-import type { Conv } from '@hilite/core/format'
+import type { CharSet, Conv } from '@hilite/core/format'
 
 /** One bit per ASCII code, then one for every other character, then one for the edge of the text. */
 type Bits = bigint
@@ -44,7 +44,7 @@ const without = (chars: Bits) => ANY & ~(chars & ~OTHER)
 const known = new Map<string, Bits>()
 
 /** The characters one atom such as `a`, `\s` or `[^"]` matches, by asking the regex engine. */
-const charsOf = (atom: string, flags: string) => {
+export const charsOf = (atom: string, flags: string) => {
   const literal = /^\\?([^\w\s\\.]|(?<!\\)\w)$/.exec(atom)?.[1]
   if (literal && literal < '\x80' && !flags.includes('i')) return 1n << BigInt(literal.charCodeAt(0))
   const key = `${flags}/${atom}`
@@ -106,6 +106,7 @@ interface Parsed {
   behind: Bits
   /** Characters of which every match has at least one from its start on. All of them when nothing is certain. */
   needs: Bits
+  eats: Bits
 }
 
 // Roughly how often a character turns up in source code. The rarer the needed characters, the more lines rule it out.
@@ -128,7 +129,7 @@ const rarest = (parts: Parsed[]) =>
 /** Longer lists rarely rule anything out. */
 const LATER_LIMIT = 3
 
-const toSet = (bits: Bits) => {
+export const toSet = (bits: Bits) => {
   const set = new Uint8Array(Chars.Count)
   KINDS.forEach((kind, code) => {
     if ((bits >> BigInt(code)) & 1n) set[kind] = 1
@@ -139,14 +140,14 @@ const toSet = (bits: Bits) => {
 }
 
 // Begin-capture text goes here at run time.
-const placeholder = /[\uE000-\uE0FF]/
+export const placeholder = /[\uE000-\uE0FF]/
 
 /** Where a match can start. It may allow too much, never too little. */
 export const entryOf = ({
   src,
   set,
   fold,
-}: Pick<Conv, 'src' | 'set' | 'fold'>): Pick<Conv, 'before' | 'first' | 'later'> => {
+}: Pick<Conv, 'src' | 'set' | 'fold'>): Pick<Conv, 'before' | 'first' | 'later'> & { eats: CharSet } => {
   const flags = `${fold ? 'i' : ''}${set ? 'v' : 'u'}`
   let at = 0
 
@@ -160,10 +161,10 @@ export const entryOf = ({
   }
   const one = (atom: string): Parsed => {
     const chars = charsOf(atom, flags)
-    return { step: take(chars), last: chars, empty: false, ahead: chars, behind: chars, needs: chars }
+    return { step: take(chars), last: chars, empty: false, ahead: chars, behind: chars, needs: chars, eats: chars }
   }
-  const zero = (step: Step): Parsed => ({ step, last: 0n, empty: true, ahead: 0n, behind: 0n, needs: ANY })
-  const unknown: Parsed = { step: () => OPEN, last: ANY, empty: true, ahead: 0n, behind: 0n, needs: ANY }
+  const zero = (step: Step): Parsed => ({ step, last: 0n, empty: true, ahead: 0n, behind: 0n, needs: ANY, eats: 0n })
+  const unknown: Parsed = { step: () => OPEN, last: ANY, empty: true, ahead: 0n, behind: 0n, needs: ANY, eats: ANY }
 
   const atom = (): Parsed => {
     const ch = src[at]!
@@ -251,7 +252,15 @@ export const entryOf = ({
         break
       }
     }
-    return { step: chain(parts.map((part) => part.step)), last, empty, ahead: 0n, behind: 0n, needs: rarest(parts) }
+    return {
+      step: chain(parts.map((part) => part.step)),
+      last,
+      empty,
+      ahead: 0n,
+      behind: 0n,
+      needs: rarest(parts),
+      eats: parts.reduce((chars, part) => chars | part.eats, 0n),
+    }
   }
 
   const choice = (): Parsed => {
@@ -268,6 +277,7 @@ export const entryOf = ({
       ahead: options.reduce((chars, option) => chars | option.ahead, 0n),
       behind: options.reduce((chars, option) => chars | option.behind, 0n),
       needs: options.reduce((chars, option) => chars | option.needs, 0n),
+      eats: options.reduce((chars, option) => chars | option.eats, 0n),
     }
   }
 
@@ -280,5 +290,6 @@ export const entryOf = ({
     first: toSet(first),
     // Characters the start already has to have add nothing.
     later: later.length > LATER_LIMIT || whole.needs === first ? [] : later,
+    eats: toSet(whole.eats),
   }
 }

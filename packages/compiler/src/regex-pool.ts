@@ -1,13 +1,13 @@
-import { Mode } from '@hilite/core/format'
-import type { Conv, Regex } from '@hilite/core/format'
+import { Mode, SPACE, refersBack } from '@hilite/core/format'
+import type { Conv, Regex, Tail } from '@hilite/core/format'
 import { toRegExpDetails } from 'oniguruma-to-es'
 import { hasAnchor, resolveAnchors, rewriteEndOfString } from './anchors.ts'
 import { convertOptions } from './convert.ts'
-import { entryOf } from './entry.ts'
+import { charsOf, entryOf, placeholder, toSet } from './entry.ts'
 
 const refMarker = 0xe000
 const backReference = /\\(\d+)/g
-const hasBackReference = /\\(\d+)/
+export const hasBackReference = /\\(\d+)/
 
 export interface Failure {
   source: string
@@ -55,7 +55,7 @@ const needsSet = (pattern: string, fold: boolean) => {
   return fold && /\\P\{|\[\^(?:[^\]\\]|\\.)*\\p\{/.test(pattern)
 }
 
-const countGroups = (src: string) => new RegExp(`(?:${src})|`, 'v').exec('')!.length - 1
+const countGroups = (src: string, flags = 'v') => new RegExp(`(?:${src})|`, flags).exec('')!.length - 1
 
 // Oniguruma reads `\xHH` above 0x7f inside a class as the code point, the converter wants a full UTF-8 sequence.
 const highByte = /(?<!\\)((?:\\\\)*)\\x([89a-f][0-9a-f])/gi
@@ -119,6 +119,65 @@ const toDraft = (source: string): Draft => {
   return conv
 }
 
+const layout = (src: string) => {
+  const close = new Map<number, number>()
+  const bars: number[] = []
+  const open: number[] = []
+  let inClass = false
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i]
+    if (ch === '\\') i++
+    else if (inClass) inClass = ch !== ']'
+    else if (ch === '[') inClass = true
+    else if (ch === '(') open.push(i)
+    else if (ch === ')') close.set(open.pop()!, i)
+    else if (ch === '|' && open.length === 0) bars.push(i)
+  }
+  return { close, bars }
+}
+
+const unwrap = (src: string): string => {
+  const skip = src.startsWith('(?:') ? 3 : src[0] === '(' && src[1] !== '?' ? 1 : 0
+  return skip && layout(src).close.get(0) === src.length - 1 ? unwrap(src.slice(skip, -1)) : src
+}
+
+const alternatives = (src: string, led: boolean): { src: string; led: boolean }[] => {
+  const inner = unwrap(src)
+  const { bars } = layout(inner)
+  if (bars.length === 0)
+    return inner.startsWith(SPACE) && inner[SPACE.length] !== '?'
+      ? alternatives(inner.slice(SPACE.length), true)
+      : [{ src: inner, led }]
+  const cuts = [-1, ...bars, inner.length]
+  return cuts.slice(1).flatMap((end, i) => alternatives(inner.slice(cuts[i]! + 1, end), led))
+}
+
+const SPLIT_FROM = 3000
+const TAIL_FROM = 250
+
+const neverStartsTail = toSet(charsOf('\\p{space}', 'u'))
+
+const splitOf = (conv: Conv, reads: number) => {
+  const { src } = conv
+  if (src.length < SPLIT_FROM || conv.set || conv.fold || conv.map || conv.mode === Mode.Clip) return undefined
+  if (placeholder.test(src) || refersBack.test(src)) return undefined
+  const { close, bars } = layout(src)
+  const at = [...close].find(([open, end]) => end === src.length - 1 && src.startsWith('(?=', open))?.[0]
+  if (at === undefined || bars.length > 0 || src.length - at < TAIL_FROM) return undefined
+  const head = src.slice(0, at)
+  if (countGroups(head, 'u') < reads) return undefined
+  const tails = alternatives(src.slice(at + 3, -1), false)
+  const { eats } = entryOf({ src: head, set: false, fold: false })
+  const starts = tails.map((tail) => entryOf({ src: tail.src, set: false, fold: false }).first)
+  if (eats.some((on, kind) => (on || neverStartsTail[kind]) && starts.some((first) => first[kind]))) return undefined
+  return { head, tails, eats }
+}
+
+const toConv = (draft: Draft): Conv => {
+  const { eats: _, ...entry } = entryOf(draft)
+  return { ...draft, ...entry }
+}
+
 /** Interns every distinct regex source of a grammar and its converted variants. */
 export const createRegexPool = () => {
   // Id 0 stays reserved so rule records can use 0 for "no regex".
@@ -126,6 +185,8 @@ export const createRegexPool = () => {
   const convs: Conv[] = []
   const regexByKey = new Map<string, number>()
   const convByKey = new Map<string, number>()
+  const tailBySrc = new Map<string, Conv>()
+  const reads: number[] = []
   const failures: Failure[] = []
   const dead = (): Draft => ({ src: '(?!)', mode: Mode.Search, set: false, fold: false })
 
@@ -133,22 +194,30 @@ export const createRegexPool = () => {
     const key = JSON.stringify(draft)
     let id = convByKey.get(key)
     if (id === undefined) {
-      const entry = entryOf(draft)
+      const conv = toConv(draft)
       // It runs against the text from the search start on, where a lookbehind sees nothing before.
-      if (draft.mode === Mode.Clip) entry.before.fill(1)
-      id = convs.push({ ...draft, ...entry }) - 1
+      if (draft.mode === Mode.Clip) conv.before.fill(1)
+      id = convs.push(conv) - 1
       convByKey.set(key, id)
     }
     return id
   }
 
-  /** `refs` marks end/while patterns, where `\N` is replaced with begin-capture text at tokenize time. */
-  const add = (raw: string, refs: boolean) => {
+  const read = (id: number, groups: number) => {
+    for (const conv of regexes[id]!.conv) reads[conv] = Math.max(reads[conv] ?? 0, groups)
+    return id
+  }
+
+  /**
+   * `refs` marks end/while patterns, where `\N` is replaced with begin-capture text at tokenize time. `groups` is the
+   * highest group the rule reads from a match.
+   */
+  const add = (raw: string, refs: boolean, groups = Infinity) => {
     const rewritten = rewriteEndOfString(raw)
     const withRefs = refs && hasBackReference.test(rewritten)
     const key = `${withRefs ? 1 : 0}${rewritten}`
     const known = regexByKey.get(key)
-    if (known !== undefined) return known
+    if (known !== undefined) return read(known, groups)
 
     const source = withRefs
       ? rewritten.replace(backReference, (_, n: string) => String.fromCharCode(refMarker + Number(n)))
@@ -167,8 +236,28 @@ export const createRegexPool = () => {
     const regex: Regex = { conv: ids.every((id) => id === ids[0]) ? [ids[0]!] : ids, refs: withRefs }
     const id = regexes.push(regex) - 1
     regexByKey.set(key, id)
-    return id
+    return read(id, groups)
   }
 
-  return { add, regexes, convs, failures }
+  const tailOf = ({ src, led }: { src: string; led: boolean }): Tail => {
+    let conv = tailBySrc.get(src)
+    if (!conv) {
+      tailBySrc.set(src, (conv = toConv({ src, mode: Mode.Search, set: false, fold: false })))
+      convs.push(conv)
+    }
+    return { conv, led }
+  }
+
+  const split = () => {
+    convs.slice().forEach((conv, id) => {
+      const parts = splitOf(conv, reads[id] ?? 0)
+      if (!parts) return
+      conv.src = parts.head
+      conv.eats = parts.eats
+      conv.tails = parts.tails.map(tailOf)
+    })
+    return convs
+  }
+
+  return { add, split, regexes, convs, failures }
 }

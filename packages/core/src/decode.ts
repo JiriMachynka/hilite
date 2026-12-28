@@ -77,6 +77,14 @@ export const decode = (text: string): Lang => {
     const conv = convs[next()]!
     conv.map = many(next(), () => many(next(), next))
   }
+  for (let count = next(), nth = 0; nth < count; nth++) {
+    const conv = convs[next()]!
+    conv.tails = many(next(), () => {
+      const packed = next()
+      return { conv: convs[packed >> 1]!, led: Boolean(packed & 1) }
+    })
+    conv.eats = setOf(starts[convs.length * 3 + nth]!)
+  }
 
   const convCounter = { n: 0 }
   const regexes: Regex[] = [{ conv: [0], refs: false }]

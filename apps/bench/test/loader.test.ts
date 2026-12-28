@@ -25,6 +25,13 @@ test('the generated language modules load through import() with their dependenci
   await expect(loader.grammar('nope')).rejects.toThrow('unknown language')
 }, 30_000)
 
+test('calls for one language that overlap get the same grammar', async () => {
+  const { default: langs } = await import(join(out, 'langs/index.js'))
+  const loader = createLoader({ langs })
+  const [first, second] = await Promise.all([loader.grammar('css'), loader.grammar('css')])
+  expect(first).toBe(second)
+})
+
 test('a language whose import failed is fetched again on the next call', async () => {
   const flaky = grammar('flaky', [{ match: 'a', name: 'keyword.flaky' }])
   const { text } = compileLanguage(createRegistry([{ name: 'flaky', grammar: flaky, injectTo: [] }]), 'flaky')

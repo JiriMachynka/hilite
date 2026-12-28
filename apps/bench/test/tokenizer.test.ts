@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { compileLanguage, createRegistry as createSources } from '@hilite/compiler'
-import { addLang, createGrammar, createRegistry, decode, scopeName, tokenizeLine } from '@hilite/core'
+import { addLang, createGrammar, createRegistry, decode, scopeName, tokenizeLine, warmUp } from '@hilite/core'
 import { hiliteFrom } from '../src/lib/hilite.ts'
 import { both, grammar } from './helpers.ts'
 import type { Inline } from './helpers.ts'
@@ -517,4 +517,60 @@ test('class sets read an ASCII line without Unicode classes and still match the 
   const used = [...g.regexes.values()].flat().filter((regex) => regex?.unicodeSets)
   expect(used.length).toBeGreaterThan(0)
   for (const regex of used) expect(regex!.source).not.toMatch(/\\p\{|\^\\x00/i)
+})
+
+const words = Array.from({ length: 450 }, (_, n) => `word${n}`).join('|')
+const ahead = `\\s*(=\\s*(function|async|${words})|:\\s*(number|string|${words}))`
+const apart = grammar('apart', [
+  { match: `([a-z]+)(!)?(?=${ahead})`, name: 'declared', captures: { '1': { name: 'id' } } },
+  { match: `X+(?:XY)?(?=${ahead})`, name: 'twice' },
+  { match: '[a-z]+', name: 'word' },
+])
+const apartSources = () => createSources([{ name: 'apart', grammar: apart, injectTo: [] }])
+
+test('a closing lookahead kept apart from its pattern decides the match as before', async () => {
+  const lang = decode(compileLanguage(apartSources(), 'apart').text)
+  expect(lang.convs.filter((conv) => conv.tails)).toHaveLength(2)
+  await same(
+    [apart],
+    'foo = function bar: number baz = 5 qux! =async quux!: other\nfoo  =\tword7 foo=word8 foo\n=async',
+  )
+})
+
+test('a pattern that can match two lengths still finds the one its lookahead accepts', () =>
+  same([apart], 'XXY=function XX=async XY: string XXY 5 XXXY:number'))
+
+test('a lookahead stays in its pattern when a capture reads from inside it', async () => {
+  const inside = grammar('inside', [
+    { match: `([a-z]+)(?=(=)(${words}))`, name: 'm', captures: { '2': { name: 'eq' } } },
+  ])
+  const lang = decode(
+    compileLanguage(createSources([{ name: 'inside', grammar: inside, injectTo: [] }]), 'inside').text,
+  )
+  expect(lang.convs.some((conv) => conv.tails)).toBe(false)
+  await same([inside], 'foo=word1 bar=5')
+})
+
+test('a lookahead stays in its pattern when the pattern can take in what the lookahead starts with', async () => {
+  const shared = grammar('shared', [{ match: `[a-z]+=*(?==(5|${words}))`, name: 'm' }])
+  const lang = decode(
+    compileLanguage(createSources([{ name: 'shared', grammar: shared, injectTo: [] }]), 'shared').text,
+  )
+  expect(lang.convs.some((conv) => conv.tails)).toBe(false)
+  await same([shared], 'foo==5 bar=word1 baz==x')
+})
+
+test('a pattern nobody reads captures from is compiled without groups', () => {
+  const { grammar: g, tokens } = hiliteFrom(apartSources(), 'apart')
+  tokens('XXY=function foo = async')
+  const groups = [...g.regexes.values()].flat().map((regex) => new RegExp(`${regex!.source}|`).exec('')!.length - 1)
+  expect(groups.toSorted()).toEqual([0, 0, 0, 0, 2])
+})
+
+test('warming up compiles every pattern and changes no tokens', () => {
+  const warmed = hiliteFrom(apartSources(), 'apart')
+  expect(warmUp(warmed.grammar, Infinity)).toBe(true)
+  expect([...warmed.grammar.regexes.values()].flat().filter(Boolean)).toHaveLength(5)
+  const code = 'foo = function XXY=async bar'
+  expect(warmed.tokenize(code)).toEqual(hiliteFrom(apartSources(), 'apart').tokenize(code))
 })

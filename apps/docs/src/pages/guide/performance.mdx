@@ -15,7 +15,19 @@ The eight most recently used languages keep their compiled expressions. A ninth 
 
 ## Warm it up
 
-On a server, highlight a small sample of your most used languages at startup, so the first request does not wait for it.
+`preload` compiles the regular expressions of a language before any code needs them. It works a few milliseconds at a time, so a page stays responsive while it runs.
+
+```typescript title="warm.ts"
+import { preload } from 'hilite-js'
+
+await preload('ts')
+```
+
+On a server, call it at startup for the languages you use most. In a browser, call it when the page loads, and a highlight that comes later skips the compiling.
+
+It covers the expressions of the language you name. A language embedded in it, such as CSS inside HTML, still compiles when code first uses it.
+
+Preload at most eight languages. Only the eight most recently used stay compiled, so a ninth pushes out the first.
 
 ## Edits and streams
 

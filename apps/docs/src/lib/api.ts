@@ -9,7 +9,11 @@ export const mainRows: Row[] = [
   ['codeToRendered(code, options)', 'Returns `{ html, css? }`, for `classMode`.'],
   ['codeToAnsi(code, { lang, theme })', 'Truecolor terminal output.'],
   ['codeToTokens(code, lang, options?)', 'Raw tokens for every line. `options` takes `timeLimit` and `maxLineLength`.'],
-  ['createHighlighter()', 'A separate highlighter with the same four methods. The functions above share one.'],
+  [
+    'preload(lang)',
+    'Compiles the regular expressions of a language before its first highlight, a few milliseconds at a time. The promise resolves when they are all ready.',
+  ],
+  ['createHighlighter()', 'A separate highlighter with the same five methods. The functions above share one.'],
   ['bundledLanguages, bundledThemes', 'The names that are bundled.'],
   [
     'bundledLanguagesInfo, bundledThemesInfo',

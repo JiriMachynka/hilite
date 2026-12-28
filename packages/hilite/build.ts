@@ -136,6 +136,8 @@ export interface Highlighter<L extends string, T extends string> {
   codeToRendered: (code: string, options: CodeToHtmlOptions<L, T>) => Promise<Rendered>
   codeToHtml: (code: string, options: CodeToHtmlOptions<L, T>) => Promise<string>
   codeToAnsi: (code: string, options: { lang: L; theme: T }) => Promise<string>
+  /** Compiles a language's patterns ahead of its first highlight, a few milliseconds at a time. Languages it embeds are left for when they are used. */
+  preload: (lang: L) => Promise<void>
 }
 
 export declare const createHighlighterCore: <L extends string, T extends string>(
@@ -192,6 +194,8 @@ export declare const codeToRendered: (
 ) => Promise<Rendered>
 export declare const codeToAnsi: (code: string, options: { lang: BundledLanguage; theme: BundledTheme }) => Promise<string>
 export declare const codeToTokens: (code: string, lang: BundledLanguage, options?: TokenizeOptions) => Promise<Token[][]>
+/** Compiles a language's patterns ahead of its first highlight, a few milliseconds at a time. Languages it embeds are left for when they are used. */
+export declare const preload: (lang: BundledLanguage) => Promise<void>
 `
 writeFileSync(join(dist, 'core.d.ts'), core)
 writeFileSync(join(dist, 'index.d.ts'), index)

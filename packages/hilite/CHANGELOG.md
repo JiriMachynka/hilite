@@ -2,6 +2,21 @@
 
 What changed in each version of [`hilite-js`](https://www.npmjs.com/package/hilite-js). While the version starts with `0.`, any release can include a breaking change. Those entries start with "Breaking" and say how to update.
 
+## Unreleased
+
+### Added
+
+- `preload(lang)` compiles the regular expressions of a language before its first highlight, a few milliseconds at a time. On Node, the first highlight of a 77-line TypeScript file then takes 6 ms instead of 41 ms.
+
+### Changed
+
+- The first highlight in JavaScript, TypeScript, JSX and TSX is about a third faster on Node. A 2,000-line file takes 62 ms instead of 91 ms, import included.
+- The tokenizer is 6.6 KB instead of 6.0 KB.
+
+### Fixed
+
+- Two calls for a language that had not loaded yet each set it up on their own, so its regular expressions could be compiled twice.
+
 ## 0.1.2 (2026-12-24)
 
 ### Changed

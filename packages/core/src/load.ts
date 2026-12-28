@@ -45,6 +45,8 @@ export const createLoader = ({ langs, deps = {}, aliases = {} }: LoaderOptions) 
       const needed = [...(deps[name] ?? []), name]
       // Fetch in parallel, link in dependency order so injections keep a stable order.
       const blobs = await Promise.all(needed.map(text))
+      grammar = grammars.get(name)
+      if (grammar) return grammar
       needed.forEach((member, index) => {
         if (scopes.has(member)) return
         const blob = blobs[index]!

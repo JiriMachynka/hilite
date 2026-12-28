@@ -23,6 +23,22 @@ test('codeToHtml matches Shiki for light and dark', async () => {
   expect(await hilite.codeToHtml(code, { lang: 'ts', themes })).toBe(shikiHtml(shiki, code, { lang: 'ts', themes }))
 })
 
+test('preload leaves the output alone', async () => {
+  const fresh = createHighlighter({ langs, deps, aliases, themes })
+  await fresh.preload('typescript')
+  const options = { lang: 'typescript', theme: 'github-dark' } as const
+  expect(await fresh.codeToHtml(code, options)).toBe(await hilite.codeToHtml(code, options))
+})
+
+test('preloads run one after another, and a failed one does not stop the next', async () => {
+  const fresh = createHighlighter({ langs, deps, aliases, themes })
+  const order: string[] = []
+  const failed = expect(fresh.preload('nope')).rejects.toThrow('unknown language')
+  await Promise.all(['csharp', 'json'].map((lang) => fresh.preload(lang).then(() => order.push(lang))))
+  await failed
+  expect(order).toEqual(['csharp', 'json'])
+})
+
 test('transformers pass through', async () => {
   const html = await hilite.codeToHtml(code, {
     lang: 'typescript',

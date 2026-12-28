@@ -113,12 +113,21 @@ export const encode = (lang: Lang) => {
       extras.push(vlq(ref === 1 ? convs.order.length - 1 : ref - 2))
     }
   }
+  for (let i = 0; i < convs.order.length; i++)
+    for (const tail of lang.convs[convs.order[i]!]!.tails ?? []) convs.ref(lang.convs.indexOf(tail.conv))
   const convList: Conv[] = convs.order.map((old) => lang.convs[old]!)
   const mapped = convList.flatMap((conv, i) => (conv.map ? [[i, conv.map] as const] : []))
   const mapStream = [vlq(mapped.length)]
   for (const [i, map] of mapped) {
     mapStream.push(vlq(i), vlq(map.length))
     for (const raws of map) mapStream.push(vlq(raws.length), ...raws.map(vlq))
+  }
+
+  const split = convList.flatMap((conv, i) => (conv.tails ? [[i, conv.tails, conv.eats!] as const] : []))
+  const tailStream = [vlq(split.length)]
+  for (const [i, tails] of split) {
+    tailStream.push(vlq(i), vlq(tails.length))
+    for (const tail of tails) tailStream.push(vlq(convList.indexOf(tail.conv) * 2 + (tail.led ? 1 : 0)))
   }
 
   // Where each pattern can start: two sets, six flags a letter with trailing zeros left off, and a list of kinds. Nothing
@@ -131,9 +140,14 @@ export const encode = (lang: Lang) => {
     )
     return letters.join('').replace(/0+$/, '') || '0'
   }
-  const starts = convList
-    .flatMap((conv) => [setText(conv.before), setText(conv.first), conv.later.map((kind) => ALPHABET[kind]).join('')])
-    .join(' ')
+  const starts = [
+    ...convList.flatMap((conv) => [
+      setText(conv.before),
+      setText(conv.first),
+      conv.later.map((kind) => ALPHABET[kind]).join(''),
+    ]),
+    ...split.map(([, , eats]) => setText(eats)),
+  ].join(' ')
 
   const nameList = names.order.map((old) => lang.names[old - 1]!)
   const sources = convList.map((c) => c.src)
@@ -159,6 +173,7 @@ export const encode = (lang: Lang) => {
     vlq(lists.order.length + 1),
     convList.map((c) => vlq(c.mode | (c.set ? 4 : 0) | (c.fold ? 8 : 0))).join(''),
     mapStream.join(''),
+    tailStream.join(''),
     convStream.join(''),
     extras.join(''),
     kinds.join(''),
