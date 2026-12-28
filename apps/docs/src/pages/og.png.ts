@@ -178,16 +178,16 @@ export const GET = async () => {
     fonts: [
       {
         name: 'Bricolage Grotesque',
-        data: font('bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff'),
+        data: font('bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2'),
         weight: 800,
       },
       {
         name: 'Bricolage Grotesque',
-        data: font('bricolage-grotesque/files/bricolage-grotesque-latin-700-normal.woff'),
+        data: font('bricolage-grotesque/files/bricolage-grotesque-latin-700-normal.woff2'),
         weight: 700,
       },
-      { name: 'Figtree', data: font('figtree/files/figtree-latin-500-normal.woff'), weight: 500 },
-      { name: 'JetBrains Mono', data: font('jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff'), weight: 400 },
+      { name: 'Figtree', data: font('figtree/files/figtree-latin-500-normal.woff2'), weight: 500 },
+      { name: 'JetBrains Mono', data: font('jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2'), weight: 400 },
     ],
   })
   return new Response(new Uint8Array(new Resvg(svg).render().asPng()), { headers: { 'Content-Type': 'image/png' } })
