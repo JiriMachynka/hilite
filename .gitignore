@@ -6,3 +6,4 @@ dist
 .DS_Store
 packages/hilite/src/data
 codedb.snapshot
+.env*
